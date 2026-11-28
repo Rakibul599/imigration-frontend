@@ -1647,6 +1647,10 @@ export default function MasterAdminCompaniesPage() {
               const animClass = getServiceCardAnimationClass(cardAnimation, index);
               const animStyle = getServiceCardAnimationStyle(index, cardDuration, cardStagger);
               const cardKey = `fc-${card.id || card.metric_type}-${cardAnimation}-${animTriggerKey}-${isGlass ? 'glass' : 'default'}`;
+              const isTotalCustomersCard = (card.id === 'total_customers' || card.metric_type === 'total_customers');
+              const targetCompany = selectedSingleCompany || (permittedCompanies.length > 0 ? permittedCompanies[0] : null);
+              const companyLogoUrl = isTotalCustomersCard && targetCompany?.logo ? resolveFileUrl(targetCompany.logo) : null;
+              const companyLogoAlt = targetCompany?.name || 'Company';
 
               const cardClasses = `admin-stat-card ${animClass} ${isGlass
                 ? `dashboard-card-glass rounded-2xl p-5 transition-all flex flex-col justify-between group min-h-[110px] no-underline cursor-pointer active:scale-[0.99] ${isSelected
@@ -1675,11 +1679,35 @@ export default function MasterAdminCompaniesPage() {
                     >
                       {card.title}
                     </span>
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${metrics.theme.bg} ${metrics.theme.text}`}
-                    >
-                      <DynamicCardIcon icon={card.icon} size={16} />
-                    </div>
+                    {companyLogoUrl ? (
+                      <div
+                        className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 shadow-2xs p-1 flex items-center justify-center shrink-0 overflow-hidden hover:scale-105 transition-transform"
+                        title={companyLogoAlt}
+                      >
+                        <img
+                          src={companyLogoUrl}
+                          alt={companyLogoAlt}
+                          className="w-full h-full object-contain rounded-lg"
+                          onError={(e) => {
+                            (e.target as HTMLElement).style.display = 'none';
+                            const fallback = (e.target as HTMLElement).nextElementSibling;
+                            if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                          }}
+                        />
+                        <div
+                          style={{ display: 'none' }}
+                          className={`w-full h-full rounded-lg items-center justify-center ${metrics.theme.bg} ${metrics.theme.text}`}
+                        >
+                          <DynamicCardIcon icon={card.icon} size={18} />
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${metrics.theme.bg} ${metrics.theme.text}`}
+                      >
+                        <DynamicCardIcon icon={card.icon} size={16} />
+                      </div>
+                    )}
                   </div>
 
                   {/* Middle Row: Full Width Value */}

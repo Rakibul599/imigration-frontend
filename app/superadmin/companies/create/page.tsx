@@ -1160,7 +1160,7 @@ function CreateCompanyFormContent() {
 
       const companyData: Company = {
         id: sanitizedId,
-        name: name.trim().toUpperCase(),
+        name: name.trim(),
         roc: roc.trim(),
         sector: companySectors.join(', ') || sector,
         sectors: companySectors.length > 0 ? companySectors : [sector],
@@ -1484,7 +1484,7 @@ function CreateCompanyFormContent() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 transition-all uppercase"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 transition-all"
                   />
                 </div>
               </div>
@@ -1905,7 +1905,7 @@ function CreateCompanyFormContent() {
                           const val = e.target.value;
                           handleUpdateMasterAdmin(mIndex, 'name', val);
                           if (!admin.username || admin.username.startsWith('admin_') || admin.username.includes('_admin')) {
-                            const clean = val.toLowerCase().replace(/[^a-z0-9]/g, '');
+                            const clean = val.replace(/[^a-zA-Z0-9]/g, '');
                             if (clean) {
                               handleUpdateMasterAdmin(mIndex, 'username', clean);
                             }
@@ -1925,7 +1925,7 @@ function CreateCompanyFormContent() {
                         <input
                           type="text"
                           value={admin.username}
-                          onChange={(e) => handleUpdateMasterAdmin(mIndex, 'username', e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
+                          onChange={(e) => handleUpdateMasterAdmin(mIndex, 'username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))}
                           className="w-full bg-white border border-slate-300 rounded-xl pl-7 pr-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
                         />
                       </div>

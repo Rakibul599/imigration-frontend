@@ -55,7 +55,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { Company } from '@/lib/companies';
+import { Company, resolveFileUrl } from '@/lib/companies';
 import {
   getStoredCompanies,
   fetchCompaniesFromBackend,
@@ -1624,6 +1624,12 @@ export default function CustomerDashboardContent({
             const animClass = getServiceCardAnimationClass(cardAnimation, index);
             const animStyle = getServiceCardAnimationStyle(index, cardDuration, cardStagger);
             const cardKey = `${card.id || card.metric_type}-${cardAnimation}-${animTriggerKey}-${isGlass ? 'glass' : 'default'}`;
+            const isTotalCustomersCard = (card.id === 'total_customers' || card.metric_type === 'total_customers');
+            const targetCompany = selectedSingleCompany || (companies.length > 0 ? companies[0] : null);
+            const companyLogoUrl = (portalType === 'masteradmin' && isTotalCustomersCard && targetCompany?.logo)
+              ? resolveFileUrl(targetCompany.logo)
+              : null;
+            const companyLogoAlt = targetCompany?.name || 'Company';
 
             const cardClasses = `admin-stat-card ${animClass} ${
               isGlass
@@ -1647,11 +1653,35 @@ export default function CustomerDashboardContent({
                   >
                     {card.title}
                   </span>
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${metrics.theme.bg} ${metrics.theme.text}`}
-                  >
-                    <DynamicCardIcon icon={card.icon} size={16} />
-                  </div>
+                  {companyLogoUrl ? (
+                    <div
+                      className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 shadow-2xs p-1 flex items-center justify-center shrink-0 overflow-hidden hover:scale-105 transition-transform"
+                      title={companyLogoAlt}
+                    >
+                      <img
+                        src={companyLogoUrl}
+                        alt={companyLogoAlt}
+                        className="w-full h-full object-contain rounded-lg"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                          const fallback = (e.target as HTMLElement).nextElementSibling;
+                          if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                        }}
+                      />
+                      <div
+                        style={{ display: 'none' }}
+                        className={`w-full h-full rounded-lg items-center justify-center ${metrics.theme.bg} ${metrics.theme.text}`}
+                      >
+                        <DynamicCardIcon icon={card.icon} size={18} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${metrics.theme.bg} ${metrics.theme.text}`}
+                    >
+                      <DynamicCardIcon icon={card.icon} size={16} />
+                    </div>
+                  )}
                 </div>
 
                 {/* Middle Row: Full Width Value */}

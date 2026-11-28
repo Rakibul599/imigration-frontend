@@ -1085,7 +1085,7 @@ export default function SuperAdminCompaniesPage() {
 
     const companyData: Company = {
       id: finalId,
-      name: formName.trim().toUpperCase(),
+      name: formName.trim(),
       roc: formRoc.trim(),
       sector: finalSector,
       tag: formTag,
@@ -3071,10 +3071,10 @@ export default function SuperAdminCompaniesPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. NATASHA CONSTRUCTION SDN. BHD."
+                  placeholder="e.g. Natasha Construction Sdn. Bhd."
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full h-10 px-3 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 uppercase font-semibold"
+                  className="w-full h-10 px-3 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 font-semibold"
                 />
               </div>
 
