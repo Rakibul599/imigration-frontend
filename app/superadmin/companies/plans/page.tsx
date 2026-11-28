@@ -1759,73 +1759,77 @@ export default function SubscriptionPlansPage() {
         const isInactive = targetCompany.subscription_status === 'inactive' || targetCompany.status === 'inactive';
 
         return (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 relative animate-scale-up">
-              <button
-                type="button"
-                onClick={() => setSubscriptionModalOpen(false)}
-                className="absolute right-5 top-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 text-[#0b4da2] flex items-center justify-center font-black">
-                  <Clock size={20} />
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+            <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 relative animate-scale-up overflow-hidden">
+              {/* Modal Header */}
+              <div className="px-5 py-4 sm:px-6 sm:py-4.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-blue-100 text-[#0b4da2] flex items-center justify-center font-black">
+                    <Clock size={18} />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-slate-900 m-0">
+                      Set &amp; Extend Duration
+                    </h2>
+                    <p className="text-[11px] text-slate-500 m-0">
+                      Adjust expiration date and access duration
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-lg font-black text-slate-900">
-                    Set &amp; Extend Duration
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Add duration days or set custom expiration date for company access
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubscriptionModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-lg hover:bg-slate-200/60 transition-colors"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              {/* Company & Subscription Info Box */}
-              <div className="my-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
-                  <div>
-                    <div className="text-xs font-extrabold text-slate-900">{targetCompany.name}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">ROC: {targetCompany.roc || 'N/A'}</div>
-                  </div>
-                  <span
-                    className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                      isInactive
-                        ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                        : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                    }`}
-                  >
-                    {isInactive ? 'Inactive' : 'Active'}
-                  </span>
-                </div>
+              {/* Scrollable Modal Form Body */}
+              <form onSubmit={handleSaveSubscription} className="flex flex-col flex-1 overflow-hidden min-h-0">
+                <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                  {/* Company & Subscription Info Box */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                    <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900">{targetCompany.name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">ROC: {targetCompany.roc || 'N/A'}</div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                          isInactive
+                            ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        }`}
+                      >
+                        {isInactive ? 'Inactive' : 'Active'}
+                      </span>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                  <div>
-                    <span className="text-slate-500 text-[10px] block uppercase font-bold">Assigned Plan:</span>
-                    <strong className="text-slate-800">{assignedPlan?.name || 'Standard Package'}</strong>
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                      <div>
+                        <span className="text-slate-500 text-[10px] block uppercase font-bold">Assigned Plan:</span>
+                        <strong className="text-slate-800">{assignedPlan?.name || 'Standard Package'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 text-[10px] block uppercase font-bold">Current Expiry:</span>
+                        <strong className="text-[#0b4da2] font-mono">
+                          {assignedPlan?.is_free_plan
+                            ? 'Lifetime Access (No Expiry)'
+                            : targetCompany.subscription_expires_at
+                            ? new Date(targetCompany.subscription_expires_at).toLocaleString('en-MY', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : 'No Expiry Set'}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block uppercase font-bold">Current Expiry:</span>
-                    <strong className="text-[#0b4da2] font-mono">
-                      {assignedPlan?.is_free_plan
-                        ? 'Lifetime Access (No Expiry)'
-                        : targetCompany.subscription_expires_at
-                        ? new Date(targetCompany.subscription_expires_at).toLocaleString('en-MY', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : 'No Expiry Set'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
 
-              <form onSubmit={handleSaveSubscription} className="space-y-4">
                 {/* Quick Add Days Presets */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -1982,24 +1986,26 @@ export default function SubscriptionPlansPage() {
                   />
                 </div>
 
+                </div>
+
                 {/* Modal Actions */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setSubscriptionModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={savingSubscription}
-                    className="px-6 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083877] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
+                    className="px-5 py-2 rounded-xl bg-[#0b4da2] hover:bg-[#083877] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
                   >
                     {savingSubscription ? (
                       <>
                         <RefreshCw size={13} className="animate-spin" />
-                        <span>Saving Changes...</span>
+                        <span>Saving...</span>
                       </>
                     ) : (
                       <>
@@ -2030,32 +2036,37 @@ export default function SubscriptionPlansPage() {
         const projectedDue = Math.max(0, totalAmount - projectedPaid);
 
         return (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 relative animate-scale-up">
-              <button
-                type="button"
-                onClick={() => setSettleModalOpen(false)}
-                className="absolute right-5 top-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
-                  <Coins size={20} />
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+            <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 relative animate-scale-up overflow-hidden">
+              {/* Modal Header */}
+              <div className="px-5 py-4 sm:px-6 sm:py-4.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                    <Coins size={18} />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-slate-900 m-0">
+                      Record &amp; Settle Payment
+                    </h2>
+                    <p className="text-[11px] text-slate-500 m-0">
+                      Manage receivables, payments, and dues
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-lg font-black text-slate-900">
-                    Record &amp; Settle Payment
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Manage receivables, half payments, or clear dues (Dena Paona)
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettleModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-lg hover:bg-slate-200/60 transition-colors"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              {/* Company & Financial Snapshot Box */}
-              <div className="my-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              {/* Scrollable Modal Form Body */}
+              <form onSubmit={handleSavePayment} className="flex flex-col flex-1 overflow-hidden min-h-0">
+                <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                  {/* Company & Financial Snapshot Box */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
                   <div>
                     <div className="text-xs font-extrabold text-slate-900">{settleCompany.name}</div>
@@ -2090,7 +2101,6 @@ export default function SubscriptionPlansPage() {
                 </div>
               </div>
 
-              <form onSubmit={handleSavePayment} className="space-y-4">
                 {/* Quick Preset Buttons (Half Payment, Full Settle) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -2257,29 +2267,31 @@ export default function SubscriptionPlansPage() {
                   />
                 </div>
 
+                </div>
+
                 {/* Action Buttons */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setSettleModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isRecordingPayment}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
                   >
                     {isRecordingPayment ? (
                       <>
                         <RefreshCw size={13} className="animate-spin" />
-                        <span>Recording Payment...</span>
+                        <span>Recording...</span>
                       </>
                     ) : (
                       <>
                         <Check size={14} />
-                        <span>Confirm &amp; Record Payment</span>
+                        <span>Confirm Payment</span>
                       </>
                     )}
                   </button>
@@ -2292,274 +2304,278 @@ export default function SubscriptionPlansPage() {
 
       {/* CREATE / EDIT PLAN MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 relative animate-scale-up">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="absolute right-5 top-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              <X size={20} />
-            </button>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 relative animate-scale-up overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-4 sm:px-6 sm:py-4.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2 m-0">
+                <Layers className="text-[#0b4da2]" size={20} />
+                <span>{editingPlan ? 'Edit Subscription Plan' : 'Create Subscription Plan'}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-lg hover:bg-slate-200/60 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-            <h2 className="text-lg font-black text-slate-900 flex items-center gap-2 mb-1">
-              <Layers className="text-[#0b4da2]" size={22} />
-              <span>{editingPlan ? 'Edit Subscription Plan' : 'Create New Subscription Plan'}</span>
-            </h2>
-            <p className="text-xs text-slate-500 mb-5">
-              Configure package details, duration, pricing, and 3-day free trial settings.
-            </p>
-
-            <form onSubmit={handleSavePlan} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Plan Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 1 Year Enterprise Plan"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Plan Key / Slug <span className="text-slate-400 font-normal">(e.g. 1_year)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="auto-generated if left blank"
-                    value={planKey}
-                    onChange={(e) => setPlanKey(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                  />
-                </div>
-
-                {!isFreePlan ? (
-                  <div>
+            {/* Scrollable Modal Form Body */}
+            <form onSubmit={handleSavePlan} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Duration in Days <span className="text-rose-500">*</span>
+                      Plan Name <span className="text-rose-500">*</span>
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
-                      min={1}
-                      value={durationDays}
-                      onChange={(e) => setDurationDays(parseInt(e.target.value) || 30)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                      placeholder="e.g. 1 Year Plan"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
                     />
                   </div>
-                ) : (
-                  <div>
-                    <label className="block text-xs font-bold text-purple-900 mb-1">
-                      Plan Duration
-                    </label>
-                    <div className="w-full px-3.5 py-2 rounded-xl bg-purple-50 border border-purple-200 text-xs font-bold text-purple-700 flex items-center justify-between">
-                      <span>No Duration (Lifetime Access)</span>
-                      <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-200 text-purple-800">Unlimited</span>
-                    </div>
-                  </div>
-                )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Price <span className="text-rose-500">*</span>
-                  </label>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Plan Key
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 1_year"
+                      value={planKey}
+                      onChange={(e) => setPlanKey(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                    />
+                  </div>
+
                   {!isFreePlan ? (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={currency}
-                        onChange={(e) => setCurrency(e.target.value)}
-                        className="w-16 px-2.5 py-2 rounded-xl border border-slate-300 text-xs text-center font-bold text-slate-700 focus:outline-none focus:border-[#0b4da2]"
-                      />
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Duration (Days) <span className="text-rose-500">*</span>
+                      </label>
                       <input
                         type="number"
-                        step="0.01"
                         required
-                        min={0}
-                        value={price}
-                        onChange={(e) => setPrice(e.target.value)}
-                        className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                        min={1}
+                        value={durationDays}
+                        onChange={(e) => setDurationDays(parseInt(e.target.value) || 30)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
                       />
                     </div>
                   ) : (
-                    <div className="w-full px-3.5 py-2 rounded-xl bg-purple-50 border border-purple-200 text-xs font-bold text-purple-700">
-                      RM 0.00 (100% Free)
+                    <div>
+                      <label className="block text-xs font-bold text-purple-900 mb-1">
+                        Duration
+                      </label>
+                      <div className="w-full px-3 py-2 rounded-xl bg-purple-50 border border-purple-200 text-xs font-bold text-purple-700 flex items-center justify-between">
+                        <span>Lifetime (No Expiry)</span>
+                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-200 text-purple-800">Unlimited</span>
+                      </div>
                     </div>
                   )}
-                </div>
 
-                {!isFreePlan && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Free Trial Days
+                      Price <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={trialDays}
-                      onChange={(e) => setTrialDays(parseInt(e.target.value) || 0)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                    />
+                    {!isFreePlan ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                          className="w-16 px-2.5 py-2 rounded-xl border border-slate-300 text-xs text-center font-bold text-slate-700 focus:outline-none focus:border-[#0b4da2]"
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          required
+                          min={0}
+                          value={price}
+                          onChange={(e) => setPrice(e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full px-3 py-2 rounded-xl bg-purple-50 border border-purple-200 text-xs font-bold text-purple-700">
+                        RM 0.00 (Free)
+                      </div>
+                    )}
                   </div>
-                )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Badge Label <span className="text-slate-400 font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. POPULAR, BEST VALUE, 35% OFF"
-                    value={badge}
-                    onChange={(e) => setBadge(e.target.value.toUpperCase())}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                  />
-                </div>
+                  {!isFreePlan && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Free Trial (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={trialDays}
+                        onChange={(e) => setTrialDays(parseInt(e.target.value) || 0)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                      />
+                    </div>
+                  )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Savings Text <span className="text-slate-400 font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Save 25%, Standard Rate"
-                    value={savingsText}
-                    onChange={(e) => setSavingsText(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Short Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
-                  />
-                </div>
-
-                {/* Features Tag Input */}
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Included Features Bullet Points
-                  </label>
-                  <div className="flex gap-2 mb-2">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Badge <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
                     <input
                       type="text"
-                      placeholder="e.g. 24/7 Dedicated Manager, AI Attendance"
-                      value={featureInput}
-                      onChange={(e) => setFeatureInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddFeature();
+                      placeholder="e.g. POPULAR"
+                      value={badge}
+                      onChange={(e) => setBadge(e.target.value.toUpperCase())}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Savings Text <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Save 25%"
+                      value={savingsText}
+                      onChange={(e) => setSavingsText(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Description
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#0b4da2]"
+                    />
+                  </div>
+
+                  {/* Features Tag Input */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Features
+                    </label>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        placeholder="Add a feature..."
+                        value={featureInput}
+                        onChange={(e) => setFeatureInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddFeature();
+                          }
+                        }}
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#0b4da2]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddFeature}
+                        className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {featuresList.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {featuresList.map((f, i) => (
+                          <span
+                            key={i}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-[#0b4da2] text-[11px] font-semibold border border-blue-200"
+                          >
+                            <span>{f}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFeature(i)}
+                              className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Toggles */}
+                  <div className="flex items-start gap-2.5 sm:col-span-2 p-3 rounded-2xl bg-purple-50/70 border border-purple-200">
+                    <input
+                      type="checkbox"
+                      id="isFreePlanToggle"
+                      checked={isFreePlan}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIsFreePlan(checked);
+                        if (checked) {
+                          setPrice('0.00');
+                          if (!badge) setBadge('FREE PLAN');
+                          if (!savingsText) setSavingsText('Super Admin Only');
                         }
                       }}
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#0b4da2]"
+                      className="w-4 h-4 mt-0.5 rounded text-purple-600 focus:ring-purple-500 border-purple-300 cursor-pointer"
                     />
-                    <button
-                      type="button"
-                      onClick={handleAddFeature}
-                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                    >
-                      Add
-                    </button>
+                    <div>
+                      <label htmlFor="isFreePlanToggle" className="text-xs font-bold text-purple-900 cursor-pointer block">
+                        Free Plan (Super Admin Only)
+                      </label>
+                      <p className="text-[11px] text-purple-700 m-0 leading-normal">
+                        Hidden from public pages. Visible only in Super Admin company creation.
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {featuresList.map((f, i) => (
-                      <span
-                        key={i}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-[#0b4da2] text-[11px] font-semibold border border-blue-200"
-                      >
-                        <span>{f}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveFeature(i)}
-                          className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Toggles */}
-                <div className="flex items-start gap-2.5 pt-2 sm:col-span-2 p-3 rounded-2xl bg-purple-50/70 border border-purple-200">
-                  <input
-                    type="checkbox"
-                    id="isFreePlanToggle"
-                    checked={isFreePlan}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setIsFreePlan(checked);
-                      if (checked) {
-                        setPrice('0.00');
-                        if (!badge) setBadge('FREE PLAN');
-                        if (!savingsText) setSavingsText('Super Admin Only');
-                      }
-                    }}
-                    className="w-4 h-4 mt-0.5 rounded text-purple-600 focus:ring-purple-500 border-purple-300 cursor-pointer"
-                  />
-                  <div>
-                    <label htmlFor="isFreePlanToggle" className="text-xs font-bold text-purple-900 cursor-pointer block">
-                      Free Plan (Super Admin Company Creation Only)
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="checkbox"
+                      id="isPopularToggle"
+                      checked={isPopular}
+                      onChange={(e) => setIsPopular(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#0b4da2] focus:ring-blue-500 border-slate-300 cursor-pointer"
+                    />
+                    <label htmlFor="isPopularToggle" className="text-xs font-bold text-slate-700 cursor-pointer">
+                      Popular Plan
                     </label>
-                    <p className="text-[11px] text-purple-700 m-0 leading-relaxed">
-                      When enabled, this plan is hidden from the public Home page &amp; Application page. It will only be visible to Super Admin when creating a company.
-                    </p>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="checkbox"
-                    id="isPopularToggle"
-                    checked={isPopular}
-                    onChange={(e) => setIsPopular(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#0b4da2] focus:ring-blue-500 border-slate-300 cursor-pointer"
-                  />
-                  <label htmlFor="isPopularToggle" className="text-xs font-bold text-slate-700 cursor-pointer">
-                    Highlight as &quot;Popular&quot;
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="checkbox"
-                    id="isActiveToggle"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#0b4da2] focus:ring-blue-500 border-slate-300 cursor-pointer"
-                  />
-                  <label htmlFor="isActiveToggle" className="text-xs font-bold text-slate-700 cursor-pointer">
-                    Active &amp; Visible to Clients
-                  </label>
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="checkbox"
+                      id="isActiveToggle"
+                      checked={isActive}
+                      onChange={(e) => setIsActive(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#0b4da2] focus:ring-blue-500 border-slate-300 cursor-pointer"
+                    />
+                    <label htmlFor="isActiveToggle" className="text-xs font-bold text-slate-700 cursor-pointer">
+                      Active Plan
+                    </label>
+                  </div>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              {/* Action Buttons (Fixed Footer) */}
+              <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083877] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2 rounded-xl bg-[#0b4da2] hover:bg-[#083877] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60"
                 >
                   {submitting ? 'Saving...' : editingPlan ? 'Update Plan' : 'Create Plan'}
                 </button>
