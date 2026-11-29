@@ -1229,7 +1229,9 @@ export default function MasterAdminPermissionPage() {
                       {/* Plan-wise Live Countdown Column */}
                       {/* Plan-wise Live Countdown Column (Clean 1-line pill) */}
                       <td className="py-3 px-4 text-center align-middle whitespace-nowrap" suppressHydrationWarning>
-                        {admin.subscription_ends_at ? (
+                        {admin.subscription_package && (admin.subscription_package.toLowerCase().includes('free') || !admin.subscription_ends_at) ? (
+                          <span className="font-mono text-slate-500 text-xs font-bold">—</span>
+                        ) : admin.subscription_ends_at ? (
                           (() => {
                             const planCd = getPlanCountdownInfo(admin.subscription_ends_at);
                             return (

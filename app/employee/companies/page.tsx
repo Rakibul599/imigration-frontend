@@ -21,6 +21,11 @@ import {
   X,
 } from 'lucide-react';
 import { CustomerRecord, fetchCustomers } from '@/lib/customerStorage';
+import {
+  FutureCustomerRecord,
+  getStoredFutureCustomers,
+  fetchFutureCustomers,
+} from '@/lib/futureCustomerStorage';
 import { ProgramRecord, fetchPrograms } from '@/lib/programStorage';
 import {
   Company,
@@ -42,6 +47,7 @@ import {
 import {
   CompanyStatCard,
   DEFAULT_COMPANY_STAT_CARDS,
+  MASTERADMIN_FOREIGN_CUSTOMER_CARDS,
   getStoredCompanyStatCards,
   fetchCompanyStatCards,
   subscribeToCompanyStatCardsChange,
@@ -90,6 +96,7 @@ export default function EmployeeCompaniesPage() {
   const [selectedYearCardId, setSelectedYearCardId] = useState<string>('ALL');
   const [programs, setPrograms] = useState<ProgramRecord[]>([]);
   const [allCustomers, setAllCustomers] = useState<CustomerRecord[]>([]);
+  const [futureCustomers, setFutureCustomers] = useState<FutureCustomerRecord[]>(() => getStoredFutureCustomers());
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
@@ -125,20 +132,12 @@ export default function EmployeeCompaniesPage() {
     const user = getCurrentUser();
     setCurrentUser(user);
     setAllCompanies(getStoredCompanies());
-    setStatCards(getStoredCompanyStatCards());
+    setStatCards(MASTERADMIN_FOREIGN_CUSTOMER_CARDS as any);
 
     fetchCompaniesFromBackend()
       .then((list) => {
         if (Array.isArray(list) && list.length > 0) {
           setAllCompanies(list);
-        }
-      })
-      .catch(() => {});
-
-    fetchCompanyStatCards()
-      .then((cards) => {
-        if (Array.isArray(cards) && cards.length > 0) {
-          setStatCards(cards);
         }
       })
       .catch(() => {});
@@ -155,6 +154,14 @@ export default function EmployeeCompaniesPage() {
       .then((custs) => {
         if (Array.isArray(custs) && custs.length > 0) {
           setAllCustomers(custs);
+        }
+      })
+      .catch(() => {});
+
+    fetchFutureCustomers()
+      .then((fcs) => {
+        if (Array.isArray(fcs)) {
+          setFutureCustomers(fcs);
         }
       })
       .catch(() => {});
@@ -420,7 +427,92 @@ export default function EmployeeCompaniesPage() {
 
   // Compute card metrics strictly for permitted / selected scope
   const getCardMetrics = (card: CompanyStatCard) => {
-    switch (card.card_key) {
+    const cardKey = card.card_key || String(card.id);
+    switch (cardKey) {
+      case 'total_customers':
+        return {
+          value: scopedCustomers.length.toLocaleString(),
+          sub: selectedSingleCompany ? `${selectedSingleCompany.name} Customers` : 'Across assigned companies',
+          isCompanyEntity: false,
+          theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', border: 'border-blue-100', valColor: 'text-slate-900' },
+        };
+      case 'active_customers':
+      case 'active_workers':
+        return {
+          value: scopedCustomers.filter((w) => w.status === 'active').length.toLocaleString(),
+          sub: selectedSingleCompany ? 'Active for this Company' : (card.subtitle || 'Authorized worker permits'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-100', valColor: 'text-emerald-600' },
+        };
+      case 'inactive_customers':
+      case 'inactive_workers':
+        return {
+          value: scopedCustomers.filter((w) => w.status === 'inactive').length.toLocaleString(),
+          sub: selectedSingleCompany ? 'Inactive for this Company' : (card.subtitle || 'Suspended worker accounts'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-100', valColor: 'text-rose-600' },
+        };
+      case 'runaway_customers':
+        return {
+          value: scopedCustomers.filter((w) => w.status === 'runaway').length.toLocaleString(),
+          sub: 'Absentee & runaway alerts',
+          isCompanyEntity: false,
+          theme: { bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-100', valColor: 'text-orange-600' },
+        };
+      case 'blacklist_customers':
+        return {
+          value: scopedCustomers.filter((w) => w.status === 'blacklist').length.toLocaleString(),
+          sub: 'Flagged immigration records',
+          isCompanyEntity: false,
+          theme: { bg: 'bg-slate-900', text: 'text-white', border: 'border-slate-800', valColor: 'text-slate-900' },
+        };
+      case 'future_customers':
+        return {
+          value: futureCustomers.length.toLocaleString(),
+          sub: 'Upcoming candidate leads',
+          isCompanyEntity: false,
+          theme: { bg: 'bg-purple-50', text: 'text-purple-600', border: 'border-purple-100', valColor: 'text-purple-600' },
+        };
+      case 'target_amount':
+      case 'target_wallet':
+        return {
+          value: `RM ${totalWorkerWallet.toLocaleString()}`,
+          sub: selectedSingleCompany ? 'Worker Target for this Company' : (card.subtitle || 'Total Worker Target Pool'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-100', valColor: 'text-purple-700' },
+        };
+      case 'deposit_amount':
+      case 'deposit_wallet':
+        return {
+          value: `RM ${totalIncomeWallet.toLocaleString()}`,
+          sub: selectedSingleCompany ? 'Deposit Inflow for this Company' : (card.subtitle || 'Total Received Inflow'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-100', valColor: 'text-blue-700' },
+        };
+      case 'refund_amount':
+      case 'refund_wallet':
+        return {
+          value: 'RM 0.00',
+          sub: card.subtitle || 'Total Refunded to Customers',
+          isCompanyEntity: false,
+          theme: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-100', valColor: 'text-rose-700' },
+        };
+      case 'pending_amount':
+      case 'pending_wallet':
+        return {
+          value: `RM ${totalPendingWallet.toLocaleString()}`,
+          sub: selectedSingleCompany ? 'Pending Dues for this Company' : (card.subtitle || 'Outstanding clearance dues'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-100', valColor: 'text-amber-700' },
+        };
+      case 'cost_amount':
+      case 'cost_wallet':
+        return {
+          value: `RM ${totalCostWallet.toLocaleString()}`,
+          sub: selectedSingleCompany ? 'Cost & Levy for this Company' : (card.subtitle || 'Company operational & levy cost'),
+          isCompanyEntity: false,
+          theme: { bg: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-100', valColor: 'text-rose-700' },
+        };
       case 'registered_companies':
         if (selectedSingleCompany) {
           return {

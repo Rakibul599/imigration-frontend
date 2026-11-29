@@ -40,10 +40,8 @@ import { Company } from '@/lib/companies';
 import { getStoredCompanies, fetchCompaniesFromBackend } from '@/lib/companyStorage';
 import { ServiceCard, getStoredServices, fetchServiceCards } from '@/lib/serviceStorage';
 import {
-  CompanyStatCard,
-  DEFAULT_COMPANY_STAT_CARDS,
-  getStoredCompanyStatCards,
-  fetchCompanyStatCards,
+  MASTERADMIN_FOREIGN_CUSTOMER_CARDS,
+  ForeignCustomerPermissionCard,
 } from '@/lib/companyStatCards';
 import { DynamicCardIcon } from '@/components/DynamicCardIcon';
 import { getMasterAdminUser } from '@/lib/auth';
@@ -82,14 +80,37 @@ const DEFAULT_PERMISSIONS: EmployeeModulePermissions = {
     create: true,
     edit: true,
     delete: false,
+    dashboard: true,
     target_amount: true,
     deposit_amount: true,
     pending_amount: true,
     company_cost: true,
+    refund_amount: true,
+    statement: true,
+    active_customers: true,
+    inactive_customers: true,
+    runaway_customers: true,
+    blacklist_customers: true,
+    future_customers: true,
   },
   services: { view: true, create: false, edit: false, delete: false },
   passwords: { view: false, create: false, edit: false, delete: false },
 };
+
+export const FOREIGN_CUSTOMER_SUBMODULES = [
+  { key: 'dashboard', label: 'Foreign Customer Dashboard', description: 'Overview statistics and analytics dashboard' },
+  { key: 'target_amount', label: 'Total Target Amount Ledger', description: 'Expected target amount ledger' },
+  { key: 'deposit_amount', label: 'Total Deposit Amount Ledger', description: 'Deposit ledger and payment collections' },
+  { key: 'pending_amount', label: 'Total Pending Amount Ledger', description: 'Pending receivables and outstanding dues' },
+  { key: 'company_cost', label: 'Total Company Cost Ledger', description: 'Internal customer expenses and costs' },
+  { key: 'refund_amount', label: 'Total Refund Amount Ledger', description: 'Customer refund transaction records' },
+  { key: 'statement', label: 'Financial Statement Ledger', description: 'Complete financial ledger statement' },
+  { key: 'active_customers', label: 'Total Active Customers', description: 'Active customer list and details' },
+  { key: 'inactive_customers', label: 'Total Inactive Customers', description: 'Inactive customer list' },
+  { key: 'runaway_customers', label: 'Total Runaway Customers', description: 'Runaway / absconded customer records' },
+  { key: 'blacklist_customers', label: 'Total Black List Records', description: 'Blacklisted customer records' },
+  { key: 'future_customers', label: 'Total Future Candidates', description: 'Future / prospective customer leads' },
+];
 
 interface MasterAdminItem {
   id: number;
@@ -139,12 +160,10 @@ export default function EmployeeFormFullPage({
   // Module permissions
   const [permissions, setPermissions] = useState<EmployeeModulePermissions>(DEFAULT_PERMISSIONS);
 
-  // Treasury stat cards list for granular company card clearances
-  const [companyStatCardsList, setCompanyStatCardsList] = useState<CompanyStatCard[]>(() => {
-    if (typeof window === 'undefined') return DEFAULT_COMPANY_STAT_CARDS;
-    const stored = getStoredCompanyStatCards();
-    return stored && stored.length > 0 ? stored : DEFAULT_COMPANY_STAT_CARDS;
-  });
+  // Foreign Customer stat cards list for granular company card clearances
+  const [companyStatCardsList, setCompanyStatCardsList] = useState<ForeignCustomerPermissionCard[]>(
+    MASTERADMIN_FOREIGN_CUSTOMER_CARDS
+  );
 
   // Employee documents state
   const [documents, setDocuments] = useState<EmployeeDocument[]>([]);
@@ -170,13 +189,6 @@ export default function EmployeeFormFullPage({
     fetchServiceCards()
       .then((cards) => {
         if (cards && cards.length > 0) setServiceCardsList(cards);
-      })
-      .catch(() => {});
-
-    setCompanyStatCardsList(getStoredCompanyStatCards());
-    fetchCompanyStatCards()
-      .then((cards) => {
-        if (cards && cards.length > 0) setCompanyStatCardsList(cards);
       })
       .catch(() => {});
 
@@ -477,7 +489,24 @@ export default function EmployeeFormFullPage({
           statistics: prev.companies.statistics !== undefined ? prev.companies.statistics : true,
           cards: prev.companies.cards || ['*'],
         },
-        customers: { view: true, create: true, edit: true, delete: true },
+        customers: {
+          view: true,
+          create: true,
+          edit: true,
+          delete: true,
+          dashboard: true,
+          target_amount: true,
+          deposit_amount: true,
+          pending_amount: true,
+          company_cost: true,
+          refund_amount: true,
+          statement: true,
+          active_customers: true,
+          inactive_customers: true,
+          runaway_customers: true,
+          blacklist_customers: true,
+          future_customers: true,
+        },
         services: { view: true, create: true, edit: true, delete: true },
         passwords: { view: true, create: false, edit: true, delete: false },
       }));
@@ -491,7 +520,24 @@ export default function EmployeeFormFullPage({
           statistics: prev.companies.statistics !== undefined ? prev.companies.statistics : true,
           cards: prev.companies.cards || ['*'],
         },
-        customers: { view: true, create: false, edit: false, delete: false },
+        customers: {
+          view: true,
+          create: false,
+          edit: false,
+          delete: false,
+          dashboard: true,
+          target_amount: true,
+          deposit_amount: true,
+          pending_amount: true,
+          company_cost: true,
+          refund_amount: true,
+          statement: true,
+          active_customers: true,
+          inactive_customers: true,
+          runaway_customers: true,
+          blacklist_customers: true,
+          future_customers: true,
+        },
         services: { view: true, create: false, edit: false, delete: false },
         passwords: { view: false, create: false, edit: false, delete: false },
       }));
@@ -506,7 +552,24 @@ export default function EmployeeFormFullPage({
           statistics: prev.companies.statistics !== undefined ? prev.companies.statistics : true,
           cards: prev.companies.cards || ['*'],
         },
-        customers: { view: true, create: true, edit: true, delete: false },
+        customers: {
+          view: true,
+          create: true,
+          edit: true,
+          delete: false,
+          dashboard: true,
+          target_amount: true,
+          deposit_amount: true,
+          pending_amount: true,
+          company_cost: true,
+          refund_amount: true,
+          statement: true,
+          active_customers: true,
+          inactive_customers: true,
+          runaway_customers: true,
+          blacklist_customers: true,
+          future_customers: true,
+        },
         services: { view: true, create: false, edit: false, delete: false },
         passwords: { view: false, create: false, edit: false, delete: false },
       }));
@@ -1285,7 +1348,7 @@ export default function EmployeeFormFullPage({
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
                               <CreditCard size={15} className="text-[#0b4da2]" />
-                              <span>Financial &amp; Treasury Stat Cards Clearances</span>
+                              <span>Foreign Customer &amp; Treasury Stat Cards Clearances</span>
                             </div>
 
                             <div className="flex items-center gap-2">
@@ -1323,7 +1386,7 @@ export default function EmployeeFormFullPage({
                               >
                                 {isAllCompanyCardsSelected && <Check size={10} strokeWidth={3} />}
                               </div>
-                              <div className="text-xs font-bold">Grant All Treasury Cards Access (Full Overview)</div>
+                              <div className="text-xs font-bold">Grant All Foreign Customer Cards Access (Full Overview)</div>
                             </div>
                             <span
                               className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
@@ -1372,7 +1435,7 @@ export default function EmployeeFormFullPage({
                             <strong>
                               {assignedCompanyCards.includes('*') ? companyStatCardsList.length : assignedCompanyCards.length}
                             </strong>{' '}
-                            of {companyStatCardsList.length} treasury cards authorized.
+                            of {companyStatCardsList.length} foreign customer stat cards authorized.
                           </div>
                         </div>
                       </div>
@@ -1380,14 +1443,14 @@ export default function EmployeeFormFullPage({
                   </tr>
                 )}
 
-                {/* 2. Customer Management */}
+                {/* 2. Foreign Customer Management */}
                 <tr className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3.5 px-3">
                     <div className="flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <UserCheck size={14} />
                       </div>
-                      <div className="font-bold text-slate-900">Customer &amp; Worker Management</div>
+                      <div className="font-bold text-slate-900">Foreign Customer Management</div>
                     </div>
                   </td>
                   <td className="py-3.5 px-3 text-center">
@@ -1460,96 +1523,85 @@ export default function EmployeeFormFullPage({
                   </td>
                 </tr>
 
-                {/* Granular Customer Finance Sub-Module Permissions */}
+                {/* Granular Foreign Customer Sub-Module Permissions */}
                 {permissions.customers.view && (
                   <tr className="bg-emerald-50/30 border-y border-emerald-100/60">
                     <td colSpan={6} className="py-3 px-4">
-                      <div className="pl-6 space-y-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                            Customer Finance &amp; Expense Sub-Modules
-                          </span>
-                          <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-full">
-                            Granular Access
-                          </span>
+                      <div className="pl-6 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                              Foreign Customer Sub-Modules &amp; Ledger Clearances
+                            </span>
+                            <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full">
+                              Granular Access
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPermissions((prev) => {
+                                  const nextCust = { ...prev.customers };
+                                  FOREIGN_CUSTOMER_SUBMODULES.forEach((sub) => {
+                                    nextCust[sub.key] = true;
+                                  });
+                                  return { ...prev, customers: nextCust };
+                                });
+                              }}
+                              className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 hover:bg-emerald-200/80 px-2 py-0.5 rounded transition-colors"
+                            >
+                              Select All Sub-Modules
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPermissions((prev) => {
+                                  const nextCust = { ...prev.customers };
+                                  FOREIGN_CUSTOMER_SUBMODULES.forEach((sub) => {
+                                    nextCust[sub.key] = false;
+                                  });
+                                  return { ...prev, customers: nextCust };
+                                });
+                              }}
+                              className="text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded transition-colors"
+                            >
+                              Clear All
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                          {/* 1. Target Amount */}
-                          <label
-                            className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${
-                              permissions.customers.target_amount !== false
-                                ? 'border-emerald-300 bg-white shadow-2xs'
-                                : 'border-slate-200 bg-slate-50 text-slate-400'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={permissions.customers.target_amount !== false}
-                              onChange={(e) =>
-                                handlePermissionChange('customers', 'target_amount', e.target.checked)
-                              }
-                              className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                            />
-                            <span className="text-xs font-bold text-slate-800">Target Amount</span>
-                          </label>
-
-                          {/* 2. Deposit Amount */}
-                          <label
-                            className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${
-                              permissions.customers.deposit_amount !== false
-                                ? 'border-emerald-300 bg-white shadow-2xs'
-                                : 'border-slate-200 bg-slate-50 text-slate-400'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={permissions.customers.deposit_amount !== false}
-                              onChange={(e) =>
-                                handlePermissionChange('customers', 'deposit_amount', e.target.checked)
-                              }
-                              className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                            />
-                            <span className="text-xs font-bold text-slate-800">Deposit Amount</span>
-                          </label>
-
-                          {/* 3. Pending Amount */}
-                          <label
-                            className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${
-                              permissions.customers.pending_amount !== false
-                                ? 'border-emerald-300 bg-white shadow-2xs'
-                                : 'border-slate-200 bg-slate-50 text-slate-400'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={permissions.customers.pending_amount !== false}
-                              onChange={(e) =>
-                                handlePermissionChange('customers', 'pending_amount', e.target.checked)
-                              }
-                              className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                            />
-                            <span className="text-xs font-bold text-slate-800">Pending Amount</span>
-                          </label>
-
-                          {/* 4. Company Cost Amount */}
-                          <label
-                            className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${
-                              permissions.customers.company_cost !== false
-                                ? 'border-emerald-300 bg-white shadow-2xs'
-                                : 'border-slate-200 bg-slate-50 text-slate-400'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={permissions.customers.company_cost !== false}
-                              onChange={(e) =>
-                                handlePermissionChange('customers', 'company_cost', e.target.checked)
-                              }
-                              className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                            />
-                            <span className="text-xs font-bold text-slate-800">Company Cost</span>
-                          </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                          {FOREIGN_CUSTOMER_SUBMODULES.map((sub) => {
+                            const isChecked = permissions.customers[sub.key] !== false;
+                            return (
+                              <label
+                                key={sub.key}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer select-none ${
+                                  isChecked
+                                    ? 'border-emerald-300 bg-white shadow-2xs'
+                                    : 'border-slate-200 bg-slate-50 text-slate-400'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) =>
+                                    handlePermissionChange('customers', sub.key, e.target.checked)
+                                  }
+                                  className="w-4 h-4 mt-0.5 text-emerald-600 rounded cursor-pointer"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-slate-800 leading-tight">
+                                    {sub.label}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">
+                                    {sub.description}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
                     </td>

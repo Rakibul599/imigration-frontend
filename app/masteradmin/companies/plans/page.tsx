@@ -244,14 +244,22 @@ export default function MasterAdminSubscriptionPlansPage() {
     const startsAt = activeCompany.subscription_starts_at;
     const status = activeCompany.subscription_status || 'active';
 
-    if (!expiresAt) {
+    const isCompanyFree =
+      Boolean(
+        activeCompany.subscription_plan_key &&
+        (activeCompany.subscription_plan_key.toLowerCase().includes('free') ||
+          activeCompany.subscription_plan_key.toLowerCase() === 'free_plan')
+      ) || !expiresAt;
+
+    if (isCompanyFree) {
       return {
         hasExpiry: false,
         isExpired: false,
         daysLeft: null,
-        formattedExpires: 'Unlimited / Not Set',
+        formattedExpires: '—',
         formattedStarts: startsAt ? new Date(startsAt).toLocaleDateString('en-GB') : 'Initial Setup',
-        statusText: status === 'trial_active' ? 'Free Trial' : 'Active Membership',
+        statusText: 'Free Plan (Active)',
+        isFree: true,
       };
     }
 
@@ -277,6 +285,7 @@ export default function MasterAdminSubscriptionPlansPage() {
         })
         : 'Active Session',
       statusText: isExpired ? 'Expired' : status === 'trial_active' ? 'Trial Active' : 'Active Subscription',
+      isFree: false,
     };
   }, [activeCompany]);
 
@@ -320,14 +329,22 @@ export default function MasterAdminSubscriptionPlansPage() {
     const startsAt = comp.subscription_starts_at;
     const status = comp.subscription_status || 'active';
 
-    if (!expiresAt) {
+    const isCompanyFree =
+      Boolean(
+        comp.subscription_plan_key &&
+        (comp.subscription_plan_key.toLowerCase().includes('free') ||
+          comp.subscription_plan_key.toLowerCase() === 'free_plan')
+      ) || !expiresAt;
+
+    if (isCompanyFree) {
       return {
         hasExpiry: false,
         isExpired: false,
         daysLeft: null,
-        formattedExpires: 'Unlimited / Not Set',
+        formattedExpires: '—',
         formattedStarts: startsAt ? new Date(startsAt).toLocaleDateString('en-GB') : 'Initial Setup',
-        statusBadge: status === 'trial_active' ? 'Trial' : 'Active',
+        statusBadge: 'Active',
+        isFree: true,
       };
     }
 
@@ -353,6 +370,7 @@ export default function MasterAdminSubscriptionPlansPage() {
           })
         : 'Active Session',
       statusBadge: isExpired ? 'Expired' : status === 'trial_active' ? 'Trial' : 'Active',
+      isFree: false,
     };
   };
 
@@ -364,7 +382,7 @@ export default function MasterAdminSubscriptionPlansPage() {
         isExpired: false,
         isExpiringSoon: false,
         isExpiringVerySoon: false,
-        label: 'No Expiry Set',
+        label: '—',
         color: 'text-slate-400 bg-slate-50 border-slate-200',
       };
     }
@@ -680,7 +698,7 @@ export default function MasterAdminSubscriptionPlansPage() {
                     <Layers size={14} className="text-yellow-400" />
                     <span>Active Package:</span>
                     <strong className="text-white font-bold capitalize">
-                      {activeCompany.subscription_plan_key?.replace('_', ' ') || '1 Month Standard Plan'}
+                      {subscriptionTimeline?.isFree ? 'Free Plan' : (activeCompany.subscription_plan_key?.replace('_', ' ') || 'Free Plan')}
                     </strong>
                   </div>
 
@@ -688,11 +706,11 @@ export default function MasterAdminSubscriptionPlansPage() {
                     <Calendar size={14} className="text-sky-300" />
                     <span>Valid Through:</span>
                     <strong className="text-white font-bold">
-                      {subscriptionTimeline?.formattedExpires || 'Active License'}
+                      {subscriptionTimeline?.isFree ? '—' : (subscriptionTimeline?.formattedExpires || '—')}
                     </strong>
                   </div>
 
-                  {subscriptionTimeline?.hasExpiry && subscriptionTimeline.daysLeft !== null && (
+                  {!subscriptionTimeline?.isFree && subscriptionTimeline?.hasExpiry && subscriptionTimeline.daysLeft !== null && (
                     <div
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold ${
                         subscriptionTimeline.daysLeft <= 5
@@ -954,18 +972,24 @@ export default function MasterAdminSubscriptionPlansPage() {
 
                           {/* 6. Plan Rate */}
                           <td className="py-3.5 px-4 whitespace-nowrap font-mono">
-                            {activePlan ? (
+                            {timeline.isFree ? (
+                              <span className="font-extrabold text-emerald-700 text-xs">
+                                RM 0.00 (Free)
+                              </span>
+                            ) : activePlan ? (
                               <span className="font-extrabold text-slate-900 text-xs">
                                 {activePlan.currency || 'RM'} {Number(activePlan.price).toFixed(2)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 italic text-[11px]">N/A</span>
+                              <span className="text-slate-400 italic text-[11px]">—</span>
                             )}
                           </td>
 
                           {/* 7. Duration */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            {activePlan ? (
+                            {timeline.isFree ? (
+                              <span className="font-mono text-slate-500 text-xs font-bold">—</span>
+                            ) : activePlan ? (
                               <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0b4da2] font-semibold text-[11px] border border-blue-100">
                                 {activePlan.duration_days} Days
                               </span>
@@ -981,12 +1005,14 @@ export default function MasterAdminSubscriptionPlansPage() {
 
                           {/* 9. Expiration Date */}
                           <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[11px] text-slate-700 font-semibold">
-                            {timeline.formattedExpires}
+                            {timeline.isFree ? '—' : timeline.formattedExpires}
                           </td>
 
                           {/* 10. Live Countdown */}
                           <td className="py-3.5 px-4 whitespace-nowrap" suppressHydrationWarning>
-                            {countdown.hasExpiry ? (
+                            {timeline.isFree ? (
+                              <span className="font-mono text-slate-500 text-xs font-bold">—</span>
+                            ) : countdown.hasExpiry ? (
                               <div
                                 suppressHydrationWarning
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-bold border shadow-2xs ${
@@ -1005,7 +1031,7 @@ export default function MasterAdminSubscriptionPlansPage() {
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-400 italic">No Expiry Set</span>
+                              <span className="font-mono text-slate-500 text-xs font-bold">—</span>
                             )}
                           </td>
 

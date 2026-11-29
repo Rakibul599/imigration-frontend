@@ -400,3 +400,28 @@ export async function resetCompanyStatCards(): Promise<CompanyStatCard[]> {
   saveStoredCompanyStatCards(DEFAULT_COMPANY_STAT_CARDS);
   return DEFAULT_COMPANY_STAT_CARDS;
 }
+
+export interface ForeignCustomerPermissionCard {
+  id: string;
+  card_key: string;
+  name: string;
+  icon: string;
+  subtitle: string;
+  order_num: number;
+}
+
+export const MASTERADMIN_FOREIGN_CUSTOMER_CARDS: ForeignCustomerPermissionCard[] = [
+  { id: 'total_customers', card_key: 'total_customers', name: 'Total Customer', icon: 'Users', subtitle: 'Across selected employer entities', order_num: 1 },
+  { id: 'active_customers', card_key: 'active_customers', name: 'Total Active Customer', icon: 'UserCheck', subtitle: 'Authorized worker permits', order_num: 2 },
+  { id: 'inactive_customers', card_key: 'inactive_customers', name: 'Total Inactive Customer', icon: 'UserX', subtitle: 'Suspended worker accounts', order_num: 3 },
+  { id: 'runaway_customers', card_key: 'runaway_customers', name: 'Total Runaway Customer', icon: 'UserMinus', subtitle: 'Absentee & runaway alerts', order_num: 4 },
+  { id: 'blacklist_customers', card_key: 'blacklist_customers', name: 'Total Black List Customer', icon: 'ShieldAlert', subtitle: 'Flagged immigration records', order_num: 5 },
+  { id: 'future_customers', card_key: 'future_customers', name: 'Total Future Customer', icon: 'Sparkles', subtitle: 'Upcoming candidate leads', order_num: 6 },
+  { id: 'target_amount', card_key: 'target_amount', name: 'Total Customer Target Amount', icon: 'Target', subtitle: 'Cumulative target pool', order_num: 7 },
+  { id: 'deposit_amount', card_key: 'deposit_amount', name: 'Total Customer Deposit Amount', icon: 'DollarSign', subtitle: 'Total received customer deposit', order_num: 8 },
+  { id: 'refund_amount', card_key: 'refund_amount', name: 'Total Customer Refund Amount', icon: 'RotateCcw', subtitle: 'Total refunded to customers', order_num: 9 },
+  { id: 'pending_amount', card_key: 'pending_amount', name: 'Total Customer Pending Amount', icon: 'Clock', subtitle: 'Outstanding clearance dues', order_num: 10 },
+  { id: 'cost_amount', card_key: 'cost_amount', name: 'Total Customer Cost Amount', icon: 'FileSpreadsheet', subtitle: 'Company operational & levy cost', order_num: 11 },
+  { id: 'total_profit', card_key: 'total_profit', name: 'Total Profit Amount', icon: 'TrendingUp', subtitle: 'Net retained company profit', order_num: 12 },
+];
+

@@ -1,27 +1,21 @@
 'use client';
 
-import { Suspense, useEffect, useState, useRef, useMemo } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
-  Briefcase,
   Calendar,
   Check,
   CheckCircle2,
-  ChevronDown,
   Edit2,
-  FolderPlus,
-  Plus,
   RefreshCw,
   Save,
-  Search,
   X,
 } from 'lucide-react';
 import { fetchProgramById, updateProgram } from '@/lib/programStorage';
-import { WorkingSector, fetchAllWorkingSectors, createWorkingSector } from '@/lib/customerStorage';
 
 function EditProgramForm() {
   const router = useRouter();
@@ -37,175 +31,43 @@ function EditProgramForm() {
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
   const [year, setYear] = useState<string>('');
-  const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
   const [status, setStatus] = useState<'active' | 'inactive' | 'upcoming' | 'closed'>('active');
-
-  // Working Sectors state
-  const [sectors, setSectors] = useState<WorkingSector[]>([]);
-  const [loadingSectors, setLoadingSectors] = useState(true);
-
-  // Multi-Select Dropdown state
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [sectorSearch, setSectorSearch] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Inline Add New Sector state
-  const [isAddingSector, setIsAddingSector] = useState(false);
-  const [newSectorName, setNewSectorName] = useState('');
-  const [isSavingSector, setIsSavingSector] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
-  // Load existing working sectors
-  useEffect(() => {
-    let mounted = true;
-    async function loadSectors() {
-      setLoadingSectors(true);
-      try {
-        const data = await fetchAllWorkingSectors();
-        if (mounted && Array.isArray(data)) {
-          setSectors(data);
-        }
-      } catch (err) {
-        console.error('Failed to load working sectors:', err);
-      } finally {
-        if (mounted) setLoadingSectors(false);
-      }
-    }
-    loadSectors();
-
-    const handleSectorsUpdated = () => {
-      loadSectors();
-    };
-    window.addEventListener('working_sectors_updated', handleSectorsUpdated);
-    return () => {
-      mounted = false;
-      window.removeEventListener('working_sectors_updated', handleSectorsUpdated);
-    };
-  }, []);
-
-  // Load program details
   useEffect(() => {
     if (!programId) {
       setLoading(false);
+      setFeedback({ type: 'error', message: 'No program ID specified.' });
       return;
     }
 
-    fetchProgramById(programId)
-      .then((prog) => {
-        if (prog) {
+    let mounted = true;
+    async function loadProgram() {
+      try {
+        const prog = await fetchProgramById(Number(programId));
+        if (mounted && prog) {
           setName(prog.name || '');
-          setYear(prog.year ? String(prog.year) : '');
-          if (prog.category) {
-            const list = prog.category
-              .split(',')
-              .map((s: string) => s.trim())
-              .filter(Boolean);
-            setSelectedSectors(list);
-          } else {
-            setSelectedSectors([]);
-          }
-          setStatus(prog.status || 'active');
-        } else {
+          setYear(prog.year != null ? String(prog.year) : '');
+          setStatus((prog.status as any) || 'active');
+        } else if (mounted) {
           setFeedback({ type: 'error', message: 'Program not found.' });
         }
-      })
-      .catch((err) => {
-        setFeedback({ type: 'error', message: err.message || 'Failed to load program details.' });
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [programId]);
-
-  // Filtered sectors list for search
-  const filteredSectorList = useMemo(() => {
-    const q = sectorSearch.trim().toLowerCase();
-    if (!q) return sectors;
-    return sectors.filter((s) => s.name.toLowerCase().includes(q));
-  }, [sectors, sectorSearch]);
-
-  // Multi-select helpers
-  const toggleSector = (sectorName: string) => {
-    setSelectedSectors((prev) => {
-      if (prev.includes(sectorName)) {
-        return prev.filter((s) => s !== sectorName);
-      } else {
-        return [...prev, sectorName];
-      }
-    });
-  };
-
-  const removeSector = (sectorName: string) => {
-    setSelectedSectors((prev) => prev.filter((s) => s !== sectorName));
-  };
-
-  const handleSelectAll = () => {
-    const allNames = sectors.map((s) => s.name);
-    setSelectedSectors(allNames);
-  };
-
-  const handleClearAll = () => {
-    setSelectedSectors([]);
-  };
-
-  // Handle adding new sector inline
-  const handleSaveSector = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = newSectorName.trim();
-    if (!trimmed) {
-      setFeedback({ type: 'error', message: 'Please enter a sector name.' });
-      return;
-    }
-
-    setIsSavingSector(true);
-    try {
-      const created = await createWorkingSector(trimmed);
-      const createdName = created.name || trimmed;
-
-      setSectors((prev) => {
-        const exists = prev.some((s) => s.name.toLowerCase() === createdName.toLowerCase());
-        if (exists) return prev;
-        return [...prev, created];
-      });
-
-      // Automatically add to selected sectors
-      setSelectedSectors((prev) => {
-        if (!prev.includes(createdName)) {
-          return [...prev, createdName];
+      } catch (err) {
+        if (mounted) {
+          setFeedback({ type: 'error', message: 'Failed to load program details.' });
         }
-        return prev;
-      });
-
-      setNewSectorName('');
-      setIsAddingSector(false);
-      setFeedback({
-        type: 'success',
-        message: `New sector "${createdName}" created and added to selection!`,
-      });
-    } catch (err: any) {
-      setFeedback({
-        type: 'error',
-        message: err.message || 'Failed to create sector. Please try again.',
-      });
-    } finally {
-      setIsSavingSector(false);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     }
-  };
+
+    loadProgram();
+    return () => {
+      mounted = false;
+    };
+  }, [programId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,18 +82,12 @@ function EditProgramForm() {
       return;
     }
 
-    if (selectedSectors.length === 0) {
-      setFeedback({ type: 'error', message: 'Please select at least one sector.' });
-      return;
-    }
-
     setIsSubmitting(true);
     setFeedback(null);
 
     try {
-      const result = await updateProgram(programId, {
+      const result = await updateProgram(Number(programId), {
         name: name.trim(),
-        category: selectedSectors.join(', '),
         year: year.trim() || undefined,
         status,
       });
@@ -254,9 +110,9 @@ function EditProgramForm() {
 
   if (loading) {
     return (
-      <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 max-w-2xl mx-auto shadow-xs">
-        <RefreshCw size={26} className="animate-spin text-indigo-600 mx-auto mb-3" />
-        <p className="text-xs font-semibold text-slate-700">Loading program details...</p>
+      <div className="max-w-3xl mx-auto py-16 text-center">
+        <RefreshCw size={28} className="animate-spin text-indigo-600 mx-auto mb-3" />
+        <p className="text-sm font-semibold text-slate-700">Loading program details...</p>
       </div>
     );
   }
@@ -267,7 +123,7 @@ function EditProgramForm() {
       <div className="flex items-center justify-between gap-4">
         <Link
           href={`${rootPath}/programs`}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors no-underline"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft size={14} />
           <span>Back to Programs List</span>
@@ -284,13 +140,13 @@ function EditProgramForm() {
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1">
               <Edit2 size={14} />
-              <span>Program Setup</span>
+              <span>Program Editor</span>
             </div>
             <h1 className="text-xl font-black text-slate-900 tracking-tight">
               Edit Program
             </h1>
             <p className="text-slate-500 text-xs mt-0.5">
-              Update program name, associated sectors, and deployment status.
+              Modify program details, implementation year, and operational status.
             </p>
           </div>
 
@@ -342,303 +198,7 @@ function EditProgramForm() {
               />
             </div>
 
-            {/* Field 2: Multi-Sector Selection */}
-            <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <label className="block text-xs font-bold text-slate-800">
-                    Sectors (Multiple Selection) <span className="text-rose-500">*</span>
-                  </label>
-                  {selectedSectors.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">
-                      {selectedSectors.length} Selected
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  {selectedSectors.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearAll}
-                      className="text-[11px] font-semibold text-slate-500 hover:text-rose-600 transition-colors cursor-pointer bg-transparent border-0"
-                    >
-                      Clear All
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingSector(!isAddingSector);
-                      setNewSectorName('');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 rounded-lg transition-all cursor-pointer"
-                  >
-                    {isAddingSector ? (
-                      <>
-                        <X size={13} />
-                        <span>Cancel</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={13} />
-                        <span>Add Sector</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Inline Add Sector Box */}
-              {isAddingSector && (
-                <div className="p-3 bg-white border border-indigo-200 rounded-xl shadow-xs space-y-2 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
-                    <FolderPlus size={14} className="text-indigo-600" />
-                    <span>Add New Working Sector</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={newSectorName}
-                      onChange={(e) => setNewSectorName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSaveSector();
-                        }
-                      }}
-                      placeholder="Enter new sector name (e.g. Oil & Gas, Aviation)..."
-                      className="flex-1 px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      disabled={isSavingSector || !newSectorName.trim()}
-                      onClick={() => handleSaveSector()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-all disabled:opacity-50 cursor-pointer shadow-xs border-0"
-                    >
-                      {isSavingSector ? (
-                        <>
-                          <RefreshCw size={13} className="animate-spin" />
-                          <span>Saving...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Save size={13} />
-                          <span>Save Sector</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Multi-Select Dropdown Container */}
-              <div className="relative" ref={dropdownRef}>
-                {/* Trigger Button */}
-                <div
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className={`w-full min-h-[46px] p-2 bg-white border rounded-xl cursor-pointer transition-all flex items-center justify-between gap-2 ${
-                    isDropdownOpen
-                      ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
-                      : 'border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-                    {selectedSectors.length === 0 ? (
-                      <span className="text-xs font-medium text-slate-400 px-2 py-1 select-none">
-                        -- Select Sectors (Multiple Selection) --
-                      </span>
-                    ) : (
-                      selectedSectors.map((sec) => (
-                        <span
-                          key={sec}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200/80 shadow-2xs group"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                          }}
-                        >
-                          <Briefcase size={11} className="text-indigo-600 shrink-0" />
-                          <span className="truncate max-w-[200px]">{sec}</span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              removeSector(sec);
-                            }}
-                            className="text-indigo-400 hover:text-rose-600 p-0.5 rounded hover:bg-rose-50 transition-colors ml-0.5 cursor-pointer border-0 bg-transparent"
-                            title={`Remove ${sec}`}
-                          >
-                            <X size={12} />
-                          </button>
-                        </span>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 text-slate-400 shrink-0 pr-1">
-                    {selectedSectors.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleClearAll();
-                        }}
-                        className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-slate-100 transition-colors cursor-pointer border-0 bg-transparent"
-                        title="Clear all selected"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                    <ChevronDown
-                      size={16}
-                      className={`transition-transform duration-200 ${
-                        isDropdownOpen ? 'rotate-180 text-indigo-600' : ''
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* Dropdown Menu */}
-                {isDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                    {/* Search & Actions Header */}
-                    <div className="p-2.5 border-b border-slate-100 bg-slate-50/70 space-y-2">
-                      <div className="relative">
-                        <Search
-                          size={14}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                        />
-                        <input
-                          type="text"
-                          value={sectorSearch}
-                          onChange={(e) => setSectorSearch(e.target.value)}
-                          placeholder="Search sectors..."
-                          className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium text-slate-800"
-                          onClick={(e) => e.stopPropagation()}
-                          autoFocus
-                        />
-                        {sectorSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setSectorSearch('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 border-0 bg-transparent cursor-pointer"
-                          >
-                            <X size={12} />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 px-1">
-                        <span>
-                          {filteredSectorList.length} sector{filteredSectorList.length !== 1 ? 's' : ''} available
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleSelectAll}
-                            className="text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer bg-transparent border-0"
-                          >
-                            Select All
-                          </button>
-                          <span>•</span>
-                          <button
-                            type="button"
-                            onClick={handleClearAll}
-                            className="text-slate-500 hover:text-rose-600 transition-colors cursor-pointer bg-transparent border-0"
-                          >
-                            Clear All
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Sector List with Checkboxes */}
-                    <div className="max-h-60 overflow-y-auto divide-y divide-slate-50 p-1">
-                      {loadingSectors ? (
-                        <div className="p-6 text-center text-xs text-slate-400">
-                          <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-indigo-600" />
-                          <span>Loading sectors...</span>
-                        </div>
-                      ) : filteredSectorList.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-400">
-                          <p>No sectors found matching &quot;{sectorSearch}&quot;</p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNewSectorName(sectorSearch);
-                              setIsAddingSector(true);
-                              setIsDropdownOpen(false);
-                            }}
-                            className="mt-2 text-indigo-600 hover:text-indigo-800 font-bold inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer"
-                          >
-                            <Plus size={12} />
-                            <span>Add &quot;{sectorSearch}&quot; as new sector</span>
-                          </button>
-                        </div>
-                      ) : (
-                        filteredSectorList.map((s) => {
-                          const isSelected = selectedSectors.includes(s.name);
-                          return (
-                            <div
-                              key={s.id || s.name}
-                              onClick={() => toggleSector(s.name)}
-                              className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                                isSelected
-                                  ? 'bg-indigo-50/70 text-indigo-900 font-bold'
-                                  : 'hover:bg-slate-50 text-slate-700 font-medium'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div
-                                  className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
-                                    isSelected
-                                      ? 'bg-indigo-600 border-indigo-600 text-white'
-                                      : 'border-slate-300 bg-white'
-                                  }`}
-                                >
-                                  {isSelected && <Check size={11} strokeWidth={3} />}
-                                </div>
-                                <span className="truncate">{s.name}</span>
-                              </div>
-
-                              {isSelected && (
-                                <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider shrink-0 ml-2">
-                                  Selected
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {/* Bottom Add Sector Trigger */}
-                    <div className="p-2 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        Need a sector not listed?
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAddingSector(true);
-                          setIsDropdownOpen(false);
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors bg-transparent border-0 cursor-pointer"
-                      >
-                        <Plus size={12} />
-                        <span>Add New</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-[11px] text-slate-400">
-                You can select multiple sectors from the dropdown. Click a sector to check/uncheck it.
-              </p>
-            </div>
-
-            {/* Field 3: Program Year */}
+            {/* Field 2: Program Year */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-800">
@@ -691,49 +251,22 @@ function EditProgramForm() {
                   </button>
                 </div>
               </div>
-              {/* Quick Year Selection Pills */}
-              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                <span className="text-[11px] text-slate-400 mr-1">Quick Select:</span>
-                {[
-                  new Date().getFullYear() - 1,
-                  new Date().getFullYear(),
-                  new Date().getFullYear() + 1,
-                  new Date().getFullYear() + 2,
-                  new Date().getFullYear() + 3,
-                ].map((yVal) => (
-                  <button
-                    key={yVal}
-                    type="button"
-                    onClick={() => setYear(String(yVal))}
-                    className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
-                      year === String(yVal)
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    {yVal}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1.5">
-                Click "Pick from Calendar" to select year from calendar, or select a year pill above.
-              </p>
             </div>
 
-            {/* Scheme Status */}
+            {/* Field 3: Status */}
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Program Status
+                Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
+                className="w-full px-4 py-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
               >
-                <option value="active">Active</option>
-                <option value="upcoming">Upcoming</option>
-                <option value="inactive">Inactive</option>
-                <option value="closed">Closed</option>
+                <option value="active">Active (Ongoing scheme)</option>
+                <option value="upcoming">Upcoming (Planned scheme)</option>
+                <option value="inactive">Inactive (Paused scheme)</option>
+                <option value="closed">Closed (Completed scheme)</option>
               </select>
             </div>
           </div>
@@ -742,7 +275,7 @@ function EditProgramForm() {
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
             <Link
               href={`${rootPath}/programs`}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all no-underline"
+              className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
             >
               Cancel
             </Link>
@@ -750,17 +283,17 @@ function EditProgramForm() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-50 cursor-pointer border-0"
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-xl transition-all shadow-sm hover:shadow disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
-                  <RefreshCw size={14} className="animate-spin" />
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Updating Program...</span>
                 </>
               ) : (
                 <>
-                  <Save size={14} />
-                  <span>Save Changes</span>
+                  <Save size={15} />
+                  <span>Update Program</span>
                 </>
               )}
             </button>
@@ -775,9 +308,9 @@ export default function EditProgramPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 max-w-2xl mx-auto shadow-xs">
-          <RefreshCw size={24} className="animate-spin text-indigo-600 mx-auto mb-3" />
-          <p className="text-xs font-semibold text-slate-600">Loading edit interface...</p>
+        <div className="p-12 text-center max-w-3xl mx-auto">
+          <RefreshCw size={24} className="animate-spin text-indigo-600 mx-auto mb-2" />
+          <p className="text-xs text-slate-500">Loading form...</p>
         </div>
       }
     >

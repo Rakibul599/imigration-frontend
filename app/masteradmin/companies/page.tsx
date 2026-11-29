@@ -137,16 +137,16 @@ export type DashboardViewMode = 'foreign_customer' | 'employees_permissions';
 
 const FOREIGN_CUSTOMER_STAT_CARDS: PageStatCardConfig[] = [
   { id: 'total_customers', title: 'Total Customer', subtitle: 'Across selected employer entities', icon: 'Users', order_num: 1, metric_type: 'total_customers' },
-  { id: 'active_customers', title: 'Active Customer', subtitle: 'Authorized worker permits', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
-  { id: 'inactive_customers', title: 'Inactive Customer', subtitle: 'Suspended worker accounts', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
-  { id: 'runaway_customers', title: 'Runaway Customer', subtitle: 'Absentee & runaway alerts', icon: 'UserMinus', order_num: 4, metric_type: 'runaway_customers' },
-  { id: 'blacklist_customers', title: 'Black List Customer', subtitle: 'Flagged immigration records', icon: 'ShieldAlert', order_num: 5, metric_type: 'blacklist_customers' },
-  { id: 'future_customers', title: 'Future Customer', subtitle: 'Upcoming candidate leads', icon: 'Sparkles', order_num: 6, metric_type: 'future_customers' },
-  { id: 'target_amount', title: 'Customer Target Amount', subtitle: 'Cumulative target pool', icon: 'Target', order_num: 7, metric_type: 'target_wallet' },
-  { id: 'deposit_amount', title: 'Customer Deposit Amount', subtitle: 'Total received customer deposit', icon: 'DollarSign', order_num: 8, metric_type: 'deposit_wallet' },
-  { id: 'refund_amount', title: 'Customer Refund Amount', subtitle: 'Total refunded to customers', icon: 'RotateCcw', order_num: 9, metric_type: 'refund_wallet' },
-  { id: 'pending_amount', title: 'Customer Pending Amount', subtitle: 'Outstanding clearance dues', icon: 'Clock', order_num: 10, metric_type: 'pending_wallet' },
-  { id: 'cost_amount', title: 'Customer Cost Amount', subtitle: 'Company operational & levy cost', icon: 'FileSpreadsheet', order_num: 11, metric_type: 'cost_wallet' },
+  { id: 'active_customers', title: 'Total Active Customer', subtitle: 'Authorized worker permits', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
+  { id: 'inactive_customers', title: 'Total Inactive Customer', subtitle: 'Suspended worker accounts', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
+  { id: 'runaway_customers', title: 'Total Runaway Customer', subtitle: 'Absentee & runaway alerts', icon: 'UserMinus', order_num: 4, metric_type: 'runaway_customers' },
+  { id: 'blacklist_customers', title: 'Total Black List Customer', subtitle: 'Flagged immigration records', icon: 'ShieldAlert', order_num: 5, metric_type: 'blacklist_customers' },
+  { id: 'future_customers', title: 'Total Future Customer', subtitle: 'Upcoming candidate leads', icon: 'Sparkles', order_num: 6, metric_type: 'future_customers' },
+  { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: 'Cumulative target pool', icon: 'Target', order_num: 7, metric_type: 'target_wallet' },
+  { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: 'Total received customer deposit', icon: 'DollarSign', order_num: 8, metric_type: 'deposit_wallet' },
+  { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: 'Total refunded to customers', icon: 'RotateCcw', order_num: 9, metric_type: 'refund_wallet' },
+  { id: 'pending_amount', title: 'Total Customer Pending Amount', subtitle: 'Outstanding clearance dues', icon: 'Clock', order_num: 10, metric_type: 'pending_wallet' },
+  { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: 'Company operational & levy cost', icon: 'FileSpreadsheet', order_num: 11, metric_type: 'cost_wallet' },
   { id: 'total_profit', title: 'Total Profit Amount', subtitle: 'Net retained company profit', icon: 'TrendingUp', order_num: 12, metric_type: 'profit_wallet' },
 ];
 

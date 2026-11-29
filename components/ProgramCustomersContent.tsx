@@ -53,13 +53,14 @@ export function ProgramCustomersContent({
   const pathname = usePathname();
   const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : '';
   const initialProgramId = searchParams.get('program_id') || 'all';
+  const initialStatus = searchParams.get('status') || 'all';
 
   const [selectedProgramId, setSelectedProgramId] = useState<string>(initialProgramId);
   const [programs, setPrograms] = useState<ProgramRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
   const [notification, setNotification] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
   // Quick program reassign modal state
@@ -72,6 +73,10 @@ export function ProgramCustomersContent({
     const pId = searchParams.get('program_id');
     if (pId) {
       setSelectedProgramId(pId);
+    }
+    const st = searchParams.get('status');
+    if (st) {
+      setStatusFilter(st);
     }
   }, [searchParams]);
 

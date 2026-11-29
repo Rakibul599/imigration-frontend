@@ -53,7 +53,20 @@ export function canEmployeeViewCompanyStatistics(user: AuthUser | null): boolean
 
 export function canEmployeeViewCustomerSubmodule(
   user: AuthUser | null,
-  submodule: 'target_amount' | 'deposit_amount' | 'pending_amount' | 'company_cost'
+  submodule:
+    | 'dashboard'
+    | 'target_amount'
+    | 'deposit_amount'
+    | 'pending_amount'
+    | 'company_cost'
+    | 'refund_amount'
+    | 'statement'
+    | 'active_customers'
+    | 'inactive_customers'
+    | 'runaway_customers'
+    | 'blacklist_customers'
+    | 'future_customers'
+    | string
 ): boolean {
   if (!user) return false;
   if (user.role === 'SUPER_ADMIN' || user.role === 'Admin' || user.role === 'MasterAdmin') return true;

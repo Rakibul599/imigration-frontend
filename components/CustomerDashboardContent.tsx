@@ -114,31 +114,31 @@ export interface CustomerDashboardCardItem extends PageStatCardConfig {
 
 const DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS: PageStatCardConfig[] = [
   { id: 'total_customers', title: 'Total Customer', subtitle: '', icon: 'Users', order_num: 1, metric_type: 'total_customers' },
-  { id: 'active_customers', title: 'Active Customer', subtitle: '', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
-  { id: 'inactive_customers', title: 'Inactive Customer', subtitle: '', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
-  { id: 'runaway_customers', title: 'Runaway Customer', subtitle: '', icon: 'UserMinus', order_num: 4, metric_type: 'runaway_customers' },
-  { id: 'blacklist_customers', title: 'Black List Customer', subtitle: '', icon: 'ShieldAlert', order_num: 5, metric_type: 'blacklist_customers' },
-  { id: 'future_customers', title: 'Future Customer', subtitle: '', icon: 'Sparkles', order_num: 6, metric_type: 'future_customers' },
-  { id: 'target_amount', title: 'Customer Target Amount', subtitle: '', icon: 'Target', order_num: 7, metric_type: 'target_wallet' },
-  { id: 'deposit_amount', title: 'Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 8, metric_type: 'deposit_wallet' },
-  { id: 'refund_amount', title: 'Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 9, metric_type: 'refund_wallet' },
-  { id: 'pending_amount', title: 'Customer Pending Amount', subtitle: '', icon: 'Clock', order_num: 10, metric_type: 'pending_wallet' },
-  { id: 'cost_amount', title: 'Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 11, metric_type: 'cost_wallet' },
+  { id: 'active_customers', title: 'Total Active Customer', subtitle: '', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
+  { id: 'inactive_customers', title: 'Total Inactive Customer', subtitle: '', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
+  { id: 'runaway_customers', title: 'Total Runaway Customer', subtitle: '', icon: 'UserMinus', order_num: 4, metric_type: 'runaway_customers' },
+  { id: 'blacklist_customers', title: 'Total Black List Customer', subtitle: '', icon: 'ShieldAlert', order_num: 5, metric_type: 'blacklist_customers' },
+  { id: 'future_customers', title: 'Total Future Customer', subtitle: '', icon: 'Sparkles', order_num: 6, metric_type: 'future_customers' },
+  { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: '', icon: 'Target', order_num: 7, metric_type: 'target_wallet' },
+  { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 8, metric_type: 'deposit_wallet' },
+  { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 9, metric_type: 'refund_wallet' },
+  { id: 'pending_amount', title: 'Total Customer Pending Amount', subtitle: '', icon: 'Clock', order_num: 10, metric_type: 'pending_wallet' },
+  { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 11, metric_type: 'cost_wallet' },
   { id: 'total_profit', title: 'Total Profit Amount', subtitle: '', icon: 'TrendingUp', order_num: 12, metric_type: 'profit_wallet' },
 ];
 
 const CUSTOMER_CARD_METRIC_OPTIONS = [
   { id: 'total_customers', label: 'Total Customer (Live Count)' },
-  { id: 'active_customers', label: 'Active Customer (Live Count)' },
-  { id: 'inactive_customers', label: 'Inactive Customer (Live Count)' },
-  { id: 'runaway_customers', label: 'Runaway Customer (Live Count)' },
-  { id: 'blacklist_customers', label: 'Black List Customer (Live Count)' },
-  { id: 'future_customers', label: 'Future Customer (Live Count)' },
-  { id: 'target_wallet', label: 'Customer Target Amount (RM Value)' },
-  { id: 'deposit_wallet', label: 'Customer Deposit Amount (RM Value)' },
-  { id: 'pending_wallet', label: 'Customer Pending Amount (RM Value)' },
-  { id: 'cost_wallet', label: 'Customer Cost Amount (RM Value)' },
-  { id: 'refund_wallet', label: 'Customer Refund Amount (RM Value)' },
+  { id: 'active_customers', label: 'Total Active Customer (Live Count)' },
+  { id: 'inactive_customers', label: 'Total Inactive Customer (Live Count)' },
+  { id: 'runaway_customers', label: 'Total Runaway Customer (Live Count)' },
+  { id: 'blacklist_customers', label: 'Total Black List Customer (Live Count)' },
+  { id: 'future_customers', label: 'Total Future Customer (Live Count)' },
+  { id: 'target_wallet', label: 'Total Customer Target Amount (RM Value)' },
+  { id: 'deposit_wallet', label: 'Total Customer Deposit Amount (RM Value)' },
+  { id: 'pending_wallet', label: 'Total Customer Pending Amount (RM Value)' },
+  { id: 'cost_wallet', label: 'Total Customer Cost Amount (RM Value)' },
+  { id: 'refund_wallet', label: 'Total Customer Refund Amount (RM Value)' },
   { id: 'profit_wallet', label: 'Total Profit Amount (RM Value)' },
   { id: 'custom', label: 'Custom Value / Fixed Number' },
 ];
@@ -255,8 +255,9 @@ export default function CustomerDashboardContent({
     const refundIdx = sorted.findIndex((c) => c.id === 'refund_amount' || c.metric_type === 'refund_wallet');
     const isDirectlyAfter = depositIdx >= 0 && refundIdx === depositIdx + 1;
     const hasProfit = sorted.some((c) => (c.id === 'total_profit' || c.metric_type === 'profit_wallet') && c.title === 'Total Profit Amount');
+    const allHaveTotal = sorted.length === DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS.length && sorted.every((c) => c.title.startsWith('Total '));
 
-    if (!isDirectlyAfter || sorted.length !== DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS.length || !hasProfit) {
+    if (!isDirectlyAfter || sorted.length !== DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS.length || !hasProfit || !allHaveTotal) {
       saveStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
       setCards(DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
     } else {

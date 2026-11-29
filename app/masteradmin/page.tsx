@@ -114,13 +114,44 @@ export default function MasterAdminDashboard() {
     // },
   ], [permittedCompanies.length]);
 
-  const isTrialActive = currentUser?.trial_status === 'trial_active';
-  const isPaidActive = currentUser?.trial_status === 'paid_active';
-  const isExpired = currentUser?.trial_status === 'expired';
+  const isFreePlan =
+    Boolean(
+      currentUser?.subscription_package &&
+      (currentUser.subscription_package.toLowerCase().includes('free') ||
+        currentUser.subscription_package.toLowerCase() === 'free_plan')
+    ) ||
+    Boolean(currentUser?.trial_status === 'paid_active' && !currentUser?.subscription_ends_at);
+  const isTrialActive = !isFreePlan && currentUser?.trial_status === 'trial_active';
+  const isPaidActive = !isFreePlan && currentUser?.trial_status === 'paid_active';
+  const isExpired = !isFreePlan && currentUser?.trial_status === 'expired';
 
   return (
     <div className="space-y-6 max-w-full min-w-0">
-      {/* Trial / Subscription Status Banner */}
+      {/* Free Plan / Trial / Subscription Status Banner */}
+      {isFreePlan && (
+        <div className="bg-gradient-to-r from-[#0b4da2] via-[#093a8e] to-[#072a6b] text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 text-emerald-400">
+              <CheckCircle2 size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm tracking-tight">Active Plan — {currentUser?.subscription_package ? currentUser.subscription_package.replace(/_/g, ' ').toUpperCase() : 'FREE PLAN'}</span>
+                <span className="bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+                  Verified Active
+                </span>
+              </div>
+              <p className="text-xs text-blue-100/90 mt-1">
+                Plan: <strong className="text-white">Free Plan</strong> • Expiry Date: <strong className="text-white font-mono">—</strong> • Countdown: <strong className="text-white font-mono">—</strong>
+              </p>
+            </div>
+          </div>
+          <span className="bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs self-start sm:self-auto">
+            Lifetime Free Plan
+          </span>
+        </div>
+      )}
+
       {isTrialActive && (
         <div className="bg-gradient-to-r from-amber-500 via-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">

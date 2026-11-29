@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -33,6 +33,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -246,6 +247,12 @@ function CreateCompanyFormContent() {
   const [sector, setSector] = useState('');
   const [companySectors, setCompanySectors] = useState<string[]>([]);
   const [sectorsList, setSectorsList] = useState<WorkingSector[]>([]);
+  const [isSectorDropdownOpen, setIsSectorDropdownOpen] = useState(false);
+  const [sectorSearch, setSectorSearch] = useState('');
+  const sectorDropdownRef = useRef<HTMLDivElement>(null);
+  const [isAddingSector, setIsAddingSector] = useState(false);
+  const [newSectorName, setNewSectorName] = useState('');
+  const [isSavingSector, setIsSavingSector] = useState(false);
   const [programsList, setProgramsList] = useState<ProgramRecord[]>([]);
   const [selectedProgramId, setSelectedProgramId] = useState<string>('');
   const [selectedProgramName, setSelectedProgramName] = useState<string>('');
@@ -301,6 +308,19 @@ function CreateCompanyFormContent() {
     loadSectors();
     window.addEventListener('working_sectors_updated', loadSectors);
     return () => window.removeEventListener('working_sectors_updated', loadSectors);
+  }, []);
+
+  // Close sector dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (sectorDropdownRef.current && !sectorDropdownRef.current.contains(event.target as Node)) {
+        setIsSectorDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   // Load programs from backend
@@ -514,45 +534,77 @@ function CreateCompanyFormContent() {
     handleUpdateEmployee(index, 'showPassword', true);
   };
 
-  // Filter sectors by selected program
-  const programSectors = useMemo(() => {
-    if (!selectedProgramId) return [];
-    const prog = programsList.find((p) => String(p.id) === String(selectedProgramId));
-    if (!prog || !prog.category) return [];
-    return prog.category
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }, [selectedProgramId, programsList]);
+  // Filtered sectors list for multi-select dropdown
+  const filteredSectorList = useMemo(() => {
+    const list = sectorsList && sectorsList.length > 0
+      ? sectorsList.filter((s) => (s.status || 'active') === 'active')
+      : SECTOR_OPTIONS.map((name, idx) => ({ id: idx + 1, name, status: 'active' as const }));
+
+    if (!sectorSearch.trim()) return list;
+    const q = sectorSearch.toLowerCase().trim();
+    return list.filter((s) => s.name.toLowerCase().includes(q));
+  }, [sectorsList, sectorSearch]);
 
   const handleProgramChange = (progId: string) => {
     setSelectedProgramId(progId);
     const prog = programsList.find((p) => String(p.id) === String(progId));
     setSelectedProgramName(prog ? prog.name : '');
-
-    if (prog && prog.category) {
-      const pSectors = prog.category
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (pSectors.length > 0) {
-        if (!pSectors.includes(sector)) {
-          handleSectorChange(pSectors[0]);
-        }
-      } else {
-        handleSectorChange('');
-      }
-    } else {
-      handleSectorChange('');
-    }
   };
 
-  const handleSectorChange = (selectedSector: string) => {
-    setSector(selectedSector);
-    if (selectedSector) {
-      setCompanySectors([selectedSector]);
-    } else {
-      setCompanySectors([]);
+  const toggleSector = (secName: string) => {
+    setCompanySectors((prev) => {
+      const next = prev.includes(secName)
+        ? prev.filter((s) => s !== secName)
+        : [...prev, secName];
+      setSector(next[0] || '');
+      return next;
+    });
+  };
+
+  const removeSector = (secName: string) => {
+    setCompanySectors((prev) => {
+      const next = prev.filter((s) => s !== secName);
+      setSector(next[0] || '');
+      return next;
+    });
+  };
+
+  const handleSelectAllSectors = () => {
+    const all = filteredSectorList.map((s) => s.name);
+    setCompanySectors((prev) => {
+      const combined = Array.from(new Set([...prev, ...all]));
+      setSector(combined[0] || '');
+      return combined;
+    });
+  };
+
+  const handleClearAllSectors = () => {
+    setCompanySectors([]);
+    setSector('');
+  };
+
+  const handleSaveNewSector = async () => {
+    if (!newSectorName.trim()) return;
+    setIsSavingSector(true);
+    try {
+      const created = await createWorkingSector(newSectorName.trim());
+      const createdName = created?.name || newSectorName.trim();
+      setSectorsList((prev) => {
+        if (prev.some((s) => s.name.toLowerCase() === createdName.toLowerCase())) return prev;
+        return [...prev, created];
+      });
+      setCompanySectors((prev) => {
+        if (prev.includes(createdName)) return prev;
+        const next = [...prev, createdName];
+        setSector(next[0] || '');
+        return next;
+      });
+      setNewSectorName('');
+      setIsAddingSector(false);
+    } catch (err: any) {
+      alert(err.message || 'Failed to create sector');
+    } finally {
+      setIsSavingSector(false);
     }
   };
 
@@ -1099,6 +1151,12 @@ function CreateCompanyFormContent() {
       return;
     }
 
+    if (companySectors.length === 0 && !sector) {
+      setErrorMessage('Please select at least one Company Working Sector.');
+      window.scrollTo({ top: 100, behavior: 'smooth' });
+      return;
+    }
+
     // Validate staged Master Admins
     for (let i = 0; i < masterAdmins.length; i++) {
       const ma = masterAdmins[i];
@@ -1535,48 +1593,258 @@ function CreateCompanyFormContent() {
                 </div>
               </div>
 
-              {/* Working Sector (Filtered by Program) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1 flex items-center justify-between">
-                  <span>
-                    Company Working Sector <span className="text-red-500">*</span>
-                  </span>
-                  {selectedProgramId && programSectors.length > 0 && (
-                    <span className="text-[10px] text-blue-600 font-semibold">
-                      {programSectors.length} program {programSectors.length === 1 ? 'sector' : 'sectors'}
-                    </span>
-                  )}
-                </label>
+              {/* Working Sector (Multiple Selection with Tags, Search, Inline Add) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-800">
+                    Company Working Sectors <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {companySectors.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                        {companySectors.length} Selected
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingSector(!isAddingSector);
+                        setNewSectorName('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-[#0b4da2] bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-md transition-all cursor-pointer"
+                    >
+                      {isAddingSector ? (
+                        <>
+                          <X size={11} />
+                          <span>Cancel</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={11} />
+                          <span>Add Sector</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
 
-                <div className="relative">
-                  <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  <select
-                    required
-                    value={sector}
-                    onChange={(e) => handleSectorChange(e.target.value)}
-                    disabled={!selectedProgramId}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-10 py-2.5 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 transition-all cursor-pointer appearance-none disabled:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400"
+                {/* Inline Add Sector Box */}
+                {isAddingSector && (
+                  <div className="p-2.5 bg-blue-50/60 border border-blue-200 rounded-xl shadow-xs space-y-1.5 mb-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0b4da2]">
+                      <Briefcase size={13} />
+                      <span>Create New Working Sector</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newSectorName}
+                        onChange={(e) => setNewSectorName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveNewSector();
+                          }
+                        }}
+                        placeholder="Enter sector name..."
+                        className="flex-1 px-3 py-1.5 text-xs text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        disabled={isSavingSector || !newSectorName.trim()}
+                        onClick={handleSaveNewSector}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083877] rounded-lg transition-all disabled:opacity-50 cursor-pointer shadow-xs border-0"
+                      >
+                        {isSavingSector ? (
+                          <>
+                            <RefreshCw size={12} className="animate-spin" />
+                            <span>Saving...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Save size={12} />
+                            <span>Save</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Multi-Select Dropdown Container */}
+                <div className="relative" ref={sectorDropdownRef}>
+                  <div
+                    onClick={() => setIsSectorDropdownOpen(!isSectorDropdownOpen)}
+                    className={`w-full min-h-[42px] p-2 bg-slate-50 border rounded-xl cursor-pointer transition-all flex items-center justify-between gap-2 ${
+                      isSectorDropdownOpen
+                        ? 'bg-white border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+                        : 'border-slate-300 hover:border-slate-400'
+                    }`}
                   >
-                    {!selectedProgramId ? (
-                      <option value="">-- Please select a program first --</option>
-                    ) : programSectors.length === 0 ? (
-                      <option value="">-- No sectors in this program --</option>
-                    ) : (
-                      <>
-                        <option value="">-- Choose Company Sector --</option>
-                        {programSectors.map((secName) => (
-                          <option key={secName} value={secName}>
-                            {secName}
-                          </option>
-                        ))}
-                      </>
-                    )}
-                    {/* Keep existing sector visible if editing legacy company */}
-                    {sector && !programSectors.includes(sector) && (
-                      <option value={sector}>{sector} (Current)</option>
-                    )}
-                  </select>
-                  <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                      {companySectors.length === 0 ? (
+                        <span className="text-xs font-medium text-slate-400 px-2 py-0.5 select-none">
+                          -- Select Company Working Sectors (Multiple) --
+                        </span>
+                      ) : (
+                        companySectors.map((sec) => (
+                          <span
+                            key={sec}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200 shadow-2xs"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Briefcase size={11} className="text-[#0b4da2] shrink-0" />
+                            <span className="truncate max-w-[180px]">{sec}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeSector(sec);
+                              }}
+                              className="text-blue-400 hover:text-rose-600 p-0.5 rounded hover:bg-rose-50 transition-colors ml-0.5 cursor-pointer border-0 bg-transparent"
+                              title={`Remove ${sec}`}
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 text-slate-400 shrink-0 pr-1">
+                      {companySectors.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClearAllSectors();
+                          }}
+                          className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-slate-100 transition-colors cursor-pointer border-0 bg-transparent"
+                          title="Clear all selected"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-200 ${
+                          isSectorDropdownOpen ? 'rotate-180 text-blue-600' : ''
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Dropdown Menu */}
+                  {isSectorDropdownOpen && (
+                    <div
+                      className="absolute z-30 left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in duration-150"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="p-2 border-b border-slate-100 bg-slate-50 space-y-2">
+                        <div className="relative">
+                          <Search
+                            size={14}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                          />
+                          <input
+                            type="text"
+                            value={sectorSearch}
+                            onChange={(e) => setSectorSearch(e.target.value)}
+                            placeholder="Search sectors..."
+                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-800"
+                            autoFocus
+                          />
+                          {sectorSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setSectorSearch('')}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 border-0 bg-transparent cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 px-1">
+                          <span>
+                            {filteredSectorList.length} sector{filteredSectorList.length !== 1 ? 's' : ''} available
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleSelectAllSectors}
+                              className="text-blue-600 hover:text-blue-800 transition-colors cursor-pointer bg-transparent border-0"
+                            >
+                              Select All
+                            </button>
+                            <span>•</span>
+                            <button
+                              type="button"
+                              onClick={handleClearAllSectors}
+                              className="text-slate-500 hover:text-rose-600 transition-colors cursor-pointer bg-transparent border-0"
+                            >
+                              Clear All
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sector List */}
+                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-50 p-1">
+                        {filteredSectorList.length === 0 ? (
+                          <div className="p-5 text-center text-xs text-slate-400">
+                            <p>No sectors found matching &quot;{sectorSearch}&quot;</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewSectorName(sectorSearch);
+                                setIsAddingSector(true);
+                                setIsSectorDropdownOpen(false);
+                              }}
+                              className="mt-2 text-blue-600 hover:text-blue-800 font-bold inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer"
+                            >
+                              <Plus size={12} />
+                              <span>Add &quot;{sectorSearch}&quot; as new sector</span>
+                            </button>
+                          </div>
+                        ) : (
+                          filteredSectorList.map((s) => {
+                            const isSelected = companySectors.includes(s.name);
+                            return (
+                              <div
+                                key={s.name}
+                                onClick={() => toggleSector(s.name)}
+                                className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                                  isSelected
+                                    ? 'bg-blue-50/70 text-blue-900 font-bold'
+                                    : 'hover:bg-slate-50 text-slate-700 font-medium'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div
+                                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
+                                      isSelected
+                                        ? 'bg-[#0b4da2] border-[#0b4da2] text-white'
+                                        : 'border-slate-300 bg-white'
+                                    }`}
+                                  >
+                                    {isSelected && <Check size={11} strokeWidth={3} />}
+                                  </div>
+                                  <span className="truncate">{s.name}</span>
+                                </div>
+                                {isSelected && (
+                                  <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider shrink-0 ml-2">
+                                    Selected
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
