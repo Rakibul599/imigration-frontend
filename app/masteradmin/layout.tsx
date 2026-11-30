@@ -41,6 +41,7 @@ import {
   UserPlus,
   Users,
   UserX,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -458,6 +459,16 @@ export default function MasterAdminLayout({
                 href: '/masteradmin/customers/dashboard',
                 icon: LayoutDashboard,
               },
+              {
+                name: 'Foreign Customer Wallet',
+                href: '/masteradmin/customers/wallet',
+                icon: Wallet,
+              },
+              {
+                name: 'Documents Upload',
+                href: '/masteradmin/customers/documents',
+                icon: Upload,
+              },
             ],
           },
           {
@@ -827,7 +838,11 @@ export default function MasterAdminLayout({
                                             ? pathname.startsWith('/masteradmin/companies/quotations')
                                             : child.href === '/masteradmin/companies/invoices'
                                               ? pathname.startsWith('/masteradmin/companies/invoices')
-                                              : child.href === '/masteradmin/customers'
+                                              : child.href === '/masteradmin/customers/documents'
+                                                ? pathname.startsWith('/masteradmin/customers/documents')
+                                                : child.href === '/masteradmin/customers/wallet'
+                                                  ? pathname.startsWith('/masteradmin/customers/wallet')
+                                                : child.href === '/masteradmin/customers'
                                                 ? pathname === '/masteradmin/customers' ||
                                                 pathname.startsWith('/masteradmin/customers/edit') || pathname.startsWith('/masteradmin/customers/view')
                                                 : child.href === '/masteradmin/customers/create'

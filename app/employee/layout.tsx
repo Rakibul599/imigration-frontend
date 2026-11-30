@@ -37,6 +37,7 @@ import {
   UserPlus,
   Users,
   UserX,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -253,7 +254,7 @@ export default function EmployeeLayout({
       });
     }
 
-    // 2. Foreign Customer Management Group
+    // 2. Foreign Customer Management Group (Matching Master Admin / Super Admin)
     if (perms?.customers?.view !== false) {
       const customerChildren: EmployeeNavChild[] = [];
 
@@ -266,127 +267,34 @@ export default function EmployeeLayout({
         });
       }
 
-      // Create Customer (if create permitted)
-      if (perms?.customers?.create !== false) {
+      // Foreign Customer Wallet
+      if (perms?.customers?.wallet !== false) {
         customerChildren.push({
-          name: 'Create Customer',
-          href: '/employee/customers/create',
-          icon: PlusCircle,
+          name: 'Foreign Customer Wallet',
+          href: '/employee/customers/wallet',
+          icon: Wallet,
         });
       }
 
-      // Customer List
-      customerChildren.push({
-        name: 'Customer List',
-        href: '/employee/customers',
-        icon: Users,
-        badge: customerCount > 0 ? `${customerCount}` : undefined,
-      });
-
-      if (perms?.customers?.target_amount !== false) {
+      // Documents Upload
+      if (perms?.customers?.documents !== false) {
         customerChildren.push({
-          name: 'Customer Target Amount',
-          href: '/employee/customers/target-amount',
-          icon: Target,
+          name: 'Documents Upload',
+          href: '/employee/customers/documents',
+          icon: Upload,
         });
       }
 
-      if (perms?.customers?.deposit_amount !== false) {
-        customerChildren.push({
-          name: 'Customer Deposit Amount',
-          href: '/employee/customers/deposit-amount',
-          icon: DollarSign,
+      if (customerChildren.length > 0) {
+        companyItems.push({
+          name: 'Foreign Customer Management',
+          icon: Users,
+          isGroup: true,
+          groupKey: 'customers',
+          badge: customerCount > 0 ? `${customerCount}` : undefined,
+          children: customerChildren,
         });
       }
-
-      if (perms?.customers?.pending_amount !== false) {
-        customerChildren.push({
-          name: 'Customer Pending Amount',
-          href: '/employee/customers/pending-amount',
-          icon: Clock,
-        });
-      }
-
-      if (perms?.customers?.company_cost !== false) {
-        customerChildren.push({
-          name: 'Customer Cost Amount',
-          href: '/employee/customers/company-cost',
-          icon: FileSpreadsheet,
-        });
-      }
-
-      if (perms?.customers?.refund_amount !== false) {
-        customerChildren.push({
-          name: 'Customer Refund Amount',
-          href: '/employee/customers/refund-amount',
-          icon: RotateCcw,
-        });
-      }
-
-      if (perms?.customers?.statement !== false) {
-        customerChildren.push({
-          name: 'Financial Statement',
-          href: '/employee/customers/statement',
-          icon: Receipt,
-        });
-      }
-
-      if (perms?.customers?.active_customers !== false) {
-        customerChildren.push({
-          name: 'Active Customers',
-          href: '/employee/customers/active',
-          icon: UserCheck,
-        });
-      }
-
-      if (perms?.customers?.inactive_customers !== false) {
-        customerChildren.push({
-          name: 'Inactive Customers',
-          href: '/employee/customers/inactive',
-          icon: UserMinus,
-        });
-      }
-
-      if (perms?.customers?.runaway_customers !== false) {
-        customerChildren.push({
-          name: 'Runaway Customers',
-          href: '/employee/customers/runaway',
-          icon: UserX,
-        });
-      }
-
-      if (perms?.customers?.blacklist_customers !== false) {
-        customerChildren.push({
-          name: 'Blacklist Customers',
-          href: '/employee/customers/blacklist',
-          icon: ShieldAlert,
-        });
-      }
-
-      if (perms?.customers?.future_customers !== false) {
-        customerChildren.push({
-          name: 'Future Customers',
-          href: '/employee/customers/future',
-          icon: Sparkles,
-        });
-      }
-
-      if (perms?.customers?.panel !== false) {
-        customerChildren.push({
-          name: 'Customer Dynamic Panel',
-          href: '/employee/customers/panel',
-          icon: Globe2,
-        });
-      }
-
-      companyItems.push({
-        name: 'Foreign Customer Management',
-        icon: Users,
-        isGroup: true,
-        groupKey: 'customers',
-        badge: customerCount > 0 ? `${customerCount}` : undefined,
-        children: customerChildren,
-      });
     }
 
     // 3. Service Cards & Portal

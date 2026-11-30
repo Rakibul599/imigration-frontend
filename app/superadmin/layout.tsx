@@ -43,6 +43,7 @@ import {
   UserPlus,
   Users,
   UserX,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -533,6 +534,16 @@ export default function SuperAdminLayout({
                 name: 'Foreign Customer Dashboard',
                 href: '/superadmin/customers/dashboard',
                 icon: LayoutDashboard,
+              },
+              {
+                name: 'Foreign Customer Wallet',
+                href: '/superadmin/customers/wallet',
+                icon: Wallet,
+              },
+              {
+                name: 'Documents Upload',
+                href: '/superadmin/customers/documents',
+                icon: Upload,
               },
             ],
           },

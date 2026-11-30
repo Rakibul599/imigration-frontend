@@ -81,6 +81,9 @@ const DEFAULT_PERMISSIONS: EmployeeModulePermissions = {
     edit: true,
     delete: false,
     dashboard: true,
+    wallet: true,
+    documents: true,
+    total_customers: true,
     target_amount: true,
     deposit_amount: true,
     pending_amount: true,
@@ -98,18 +101,21 @@ const DEFAULT_PERMISSIONS: EmployeeModulePermissions = {
 };
 
 export const FOREIGN_CUSTOMER_SUBMODULES = [
-  { key: 'dashboard', label: 'Foreign Customer Dashboard', description: 'Overview statistics and analytics dashboard' },
-  { key: 'target_amount', label: 'Total Target Amount Ledger', description: 'Expected target amount ledger' },
-  { key: 'deposit_amount', label: 'Total Deposit Amount Ledger', description: 'Deposit ledger and payment collections' },
-  { key: 'pending_amount', label: 'Total Pending Amount Ledger', description: 'Pending receivables and outstanding dues' },
-  { key: 'company_cost', label: 'Total Company Cost Ledger', description: 'Internal customer expenses and costs' },
-  { key: 'refund_amount', label: 'Total Refund Amount Ledger', description: 'Customer refund transaction records' },
-  { key: 'statement', label: 'Financial Statement Ledger', description: 'Complete financial ledger statement' },
-  { key: 'active_customers', label: 'Total Active Customers', description: 'Active customer list and details' },
-  { key: 'inactive_customers', label: 'Total Inactive Customers', description: 'Inactive customer list' },
-  { key: 'runaway_customers', label: 'Total Runaway Customers', description: 'Runaway / absconded customer records' },
-  { key: 'blacklist_customers', label: 'Total Black List Records', description: 'Blacklisted customer records' },
-  { key: 'future_customers', label: 'Total Future Candidates', description: 'Future / prospective customer leads' },
+  { key: 'dashboard', label: 'Foreign Customer Dashboard', description: 'Overview statistics and analytics dashboard access' },
+  { key: 'wallet', label: 'Foreign Customer Wallet', description: 'Access foreign customer deposits, refund and target wallet' },
+  { key: 'documents', label: 'Documents Upload', description: 'Upload, manage, view and replace foreign customer document dossiers' },
+  { key: 'total_customers', label: 'Total Customer Card', description: 'Total foreign customer summary metric card' },
+  { key: 'active_customers', label: 'Total Active Customers Card', description: 'Active customer metrics and card' },
+  { key: 'inactive_customers', label: 'Total Inactive Customers Card', description: 'Inactive customer metrics and card' },
+  { key: 'runaway_customers', label: 'Total Runaway Customers Card', description: 'Runaway / absconded customer card' },
+  { key: 'blacklist_customers', label: 'Total Black List Records Card', description: 'Blacklisted customer metrics and card' },
+  { key: 'future_customers', label: 'Total Future Candidates Card', description: 'Future / prospective customer card' },
+  { key: 'target_amount', label: 'Total Target Amount Card & Ledger', description: 'Expected target amount metrics and card' },
+  { key: 'deposit_amount', label: 'Total Deposit Amount Card & Ledger', description: 'Deposit metrics, collection ledger and card' },
+  { key: 'pending_amount', label: 'Total Pending Amount Card & Ledger', description: 'Pending receivables, dues and card' },
+  { key: 'company_cost', label: 'Total Company Cost Card & Ledger', description: 'Internal customer expenses, costs and card' },
+  { key: 'refund_amount', label: 'Total Refund Amount Card & Ledger', description: 'Customer refund transactions and card' },
+  { key: 'statement', label: 'Financial Statement Ledger', description: 'Complete financial statement ledger' },
 ];
 
 interface MasterAdminItem {
@@ -183,14 +189,14 @@ export default function EmployeeFormFullPage({
     setCompaniesList(getStoredCompanies());
     fetchCompaniesFromBackend()
       .then((comps) => setCompaniesList(comps))
-      .catch(() => {});
+      .catch(() => { });
 
     setServiceCardsList(getStoredServices());
     fetchServiceCards()
       .then((cards) => {
         if (cards && cards.length > 0) setServiceCardsList(cards);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch(`${apiBase}/master-admins`)
       .then((r) => r.json())
@@ -199,7 +205,7 @@ export default function EmployeeFormFullPage({
           setMasterAdmins(data);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [apiBase]);
 
   // Load employee for editing or generate random code for create
@@ -217,7 +223,7 @@ export default function EmployeeFormFullPage({
             setMasterAdminId(emp.master_admin_id ? String(emp.master_admin_id) : '');
             setStatus(emp.status || 'active');
             setAssignedCompanies(Array.isArray(emp.assigned_companies) ? emp.assigned_companies : []);
-            
+
             if (Array.isArray(emp.assigned_service_cards)) {
               setAssignedServiceCards(emp.assigned_service_cards);
             } else {
@@ -383,55 +389,75 @@ export default function EmployeeFormFullPage({
     const cardIdStr = String(cardId);
     setPermissions((prev) => {
       const currentCards = prev.companies.cards || ['*'];
+      let nextCards: string[];
       if (currentCards.includes('*')) {
         const allIds = companyStatCardsList.map((c) => String(c.id));
-        return {
-          ...prev,
-          companies: {
-            ...prev.companies,
-            cards: allIds.filter((id) => id !== cardIdStr && (!cardKey || id !== cardKey)),
-          },
-        };
-      }
-
-      const isChecked = currentCards.includes(cardIdStr) || (cardKey && currentCards.includes(cardKey));
-      let nextCards: string[];
-      if (isChecked) {
-        nextCards = currentCards.filter((id) => id !== cardIdStr && (!cardKey || id !== cardKey));
+        nextCards = allIds.filter((id) => id !== cardIdStr && (!cardKey || id !== cardKey));
       } else {
-        nextCards = [...currentCards, cardIdStr];
-        if (companyStatCardsList.length > 0 && nextCards.length >= companyStatCardsList.length) {
-          nextCards = ['*'];
+        const isChecked = currentCards.includes(cardIdStr) || (Boolean(cardKey) && currentCards.includes(cardKey!));
+        if (isChecked) {
+          nextCards = currentCards.filter((id) => id !== cardIdStr && (!cardKey || id !== cardKey));
+        } else {
+          nextCards = [...currentCards, cardIdStr];
+          if (companyStatCardsList.length > 0 && nextCards.length >= companyStatCardsList.length) {
+            nextCards = ['*'];
+          }
         }
       }
+
+      const isNowChecked = nextCards.includes('*') || nextCards.includes(cardIdStr) || (Boolean(cardKey) && nextCards.includes(cardKey!));
+      const nextCust: ModuleAccessSettings = {
+        ...prev.customers,
+        cards: nextCards,
+        [cardIdStr]: isNowChecked,
+      };
+      if (cardKey) nextCust[cardKey] = isNowChecked;
+
       return {
         ...prev,
         companies: {
           ...prev.companies,
           cards: nextCards,
         },
+        customers: nextCust,
       };
     });
   };
 
   const handleSelectAllCompanyCards = () => {
-    setPermissions((prev) => ({
-      ...prev,
-      companies: {
-        ...prev.companies,
-        cards: ['*'],
-      },
-    }));
+    setPermissions((prev) => {
+      const nextCust: ModuleAccessSettings = { ...prev.customers, cards: ['*'] };
+      companyStatCardsList.forEach((c) => {
+        nextCust[c.id] = true;
+        if (c.card_key) nextCust[c.card_key] = true;
+      });
+      return {
+        ...prev,
+        companies: {
+          ...prev.companies,
+          cards: ['*'],
+        },
+        customers: nextCust,
+      };
+    });
   };
 
   const handleClearAllCompanyCards = () => {
-    setPermissions((prev) => ({
-      ...prev,
-      companies: {
-        ...prev.companies,
-        cards: [],
-      },
-    }));
+    setPermissions((prev) => {
+      const nextCust: ModuleAccessSettings = { ...prev.customers, cards: [] };
+      companyStatCardsList.forEach((c) => {
+        nextCust[c.id] = false;
+        if (c.card_key) nextCust[c.card_key] = false;
+      });
+      return {
+        ...prev,
+        companies: {
+          ...prev.companies,
+          cards: [],
+        },
+        customers: nextCust,
+      };
+    });
   };
 
   const isCompanyCardChecked = (cardId: string | number, cardKey?: string) => {
@@ -495,6 +521,9 @@ export default function EmployeeFormFullPage({
           edit: true,
           delete: true,
           dashboard: true,
+          wallet: true,
+          documents: true,
+          total_customers: true,
           target_amount: true,
           deposit_amount: true,
           pending_amount: true,
@@ -526,6 +555,9 @@ export default function EmployeeFormFullPage({
           edit: false,
           delete: false,
           dashboard: true,
+          wallet: true,
+          documents: true,
+          total_customers: true,
           target_amount: true,
           deposit_amount: true,
           pending_amount: true,
@@ -558,6 +590,9 @@ export default function EmployeeFormFullPage({
           edit: true,
           delete: false,
           dashboard: true,
+          wallet: true,
+          documents: true,
+          total_customers: true,
           target_amount: true,
           deposit_amount: true,
           pending_amount: true,
@@ -687,6 +722,7 @@ export default function EmployeeFormFullPage({
       assigned_companies: assignedCompanies,
       assigned_service_cards: assignedServiceCards,
       assigned_company_cards: permissions.companies.cards || ['*'],
+      assigned_customer_cards: permissions.companies.cards || ['*'],
       can_create: Boolean(permissions.customers.create),
       can_edit: Boolean(permissions.customers.edit),
       can_delete: Boolean(permissions.customers.delete),
@@ -695,6 +731,10 @@ export default function EmployeeFormFullPage({
         companies: {
           ...permissions.companies,
           statistics: permissions.companies.statistics !== false,
+          cards: Array.isArray(permissions.companies.cards) ? permissions.companies.cards : ['*'],
+        },
+        customers: {
+          ...permissions.customers,
           cards: Array.isArray(permissions.companies.cards) ? permissions.companies.cards : ['*'],
         },
       },
@@ -813,11 +853,10 @@ export default function EmployeeFormFullPage({
       {/* Global Toast Feedback */}
       {feedback && (
         <div
-          className={`p-4 rounded-xl flex items-center justify-between gap-3 text-xs font-medium border ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-red-50 text-red-800 border-red-200'
-          }`}
+          className={`p-4 rounded-xl flex items-center justify-between gap-3 text-xs font-medium border ${feedback.type === 'success'
+            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : 'bg-red-50 text-red-800 border-red-200'
+            }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === 'success' ? (
@@ -1000,16 +1039,14 @@ export default function EmployeeFormFullPage({
                   <div
                     key={c.id}
                     onClick={() => handleToggleCompany(c.id)}
-                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
-                      isChecked
-                        ? 'border-[#0b4da2] bg-blue-50/70 shadow-xs ring-1 ring-blue-200'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
+                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${isChecked
+                      ? 'border-[#0b4da2] bg-blue-50/70 shadow-xs ring-1 ring-blue-200'
+                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
                   >
                     <div
-                      className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                        isChecked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
-                      }`}
+                      className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
+                        }`}
                     >
                       {isChecked && <Check size={12} strokeWidth={3} />}
                     </div>
@@ -1071,17 +1108,15 @@ export default function EmployeeFormFullPage({
           {/* Quick Select All Toggle Banner */}
           <div
             onClick={handleToggleAllServices}
-            className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${
-              isAllServicesSelected
-                ? 'bg-amber-50/70 border-amber-300 text-amber-950 shadow-2xs'
-                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/70'
-            }`}
+            className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${isAllServicesSelected
+              ? 'bg-amber-50/70 border-amber-300 text-amber-950 shadow-2xs'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/70'
+              }`}
           >
             <div className="flex items-center gap-2.5">
               <div
-                className={`w-4 h-4 rounded flex items-center justify-center transition-colors ${
-                  isAllServicesSelected ? 'bg-amber-600 text-white' : 'border border-slate-300 bg-white'
-                }`}
+                className={`w-4 h-4 rounded flex items-center justify-center transition-colors ${isAllServicesSelected ? 'bg-amber-600 text-white' : 'border border-slate-300 bg-white'
+                  }`}
               >
                 {isAllServicesSelected && <Check size={10} strokeWidth={3} />}
               </div>
@@ -1089,9 +1124,8 @@ export default function EmployeeFormFullPage({
             </div>
 
             <span
-              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                isAllServicesSelected ? 'bg-amber-200 text-amber-900 border border-amber-300' : 'bg-slate-200 text-slate-600'
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isAllServicesSelected ? 'bg-amber-200 text-amber-900 border border-amber-300' : 'bg-slate-200 text-slate-600'
+                }`}
             >
               {isAllServicesSelected ? 'Full Clearance Active' : 'Custom Selection'}
             </span>
@@ -1111,16 +1145,14 @@ export default function EmployeeFormFullPage({
                   <div
                     key={card.id}
                     onClick={() => handleToggleServiceCard(card.id)}
-                    className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all cursor-pointer select-none overflow-hidden min-w-0 ${
-                      checked
-                        ? 'border-[#0b4da2] bg-blue-50/70 shadow-2xs ring-1 ring-blue-200'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all cursor-pointer select-none overflow-hidden min-w-0 ${checked
+                      ? 'border-[#0b4da2] bg-blue-50/70 shadow-2xs ring-1 ring-blue-200'
+                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
                   >
                     <div
-                      className={`w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                        checked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
-                      }`}
+                      className={`w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 transition-colors ${checked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
+                        }`}
                     >
                       {checked && <Check size={10} strokeWidth={3} />}
                     </div>
@@ -1266,22 +1298,21 @@ export default function EmployeeFormFullPage({
                   </td>
                   <td className="py-3.5 px-3 text-right">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        permissions.companies.view
-                          ? permissions.companies.delete
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : permissions.companies.edit
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${permissions.companies.view
+                        ? permissions.companies.delete
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : permissions.companies.edit
                             ? 'bg-blue-50 text-blue-700 border border-blue-200'
                             : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-400'
-                      }`}
+                        : 'bg-slate-100 text-slate-400'
+                        }`}
                     >
                       {permissions.companies.view
                         ? permissions.companies.delete
                           ? 'Full Control'
                           : permissions.companies.edit
-                          ? 'View + Edit'
-                          : 'View Only'
+                            ? 'View + Edit'
+                            : 'View Only'
                         : 'No Access'}
                     </span>
                   </td>
@@ -1311,11 +1342,10 @@ export default function EmployeeFormFullPage({
                             <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
                               Company Order &amp; Metric Statistics Analytics Graph
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase transition-colors ${
-                                  permissions.companies.statistics !== false
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                    : 'bg-slate-200 text-slate-600 border border-slate-300'
-                                }`}
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase transition-colors ${permissions.companies.statistics !== false
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : 'bg-slate-200 text-slate-600 border border-slate-300'
+                                  }`}
                               >
                                 {permissions.companies.statistics !== false ? 'Enabled (ON)' : 'Hidden (OFF)'}
                               </span>
@@ -1330,15 +1360,13 @@ export default function EmployeeFormFullPage({
                               e.stopPropagation();
                               handleToggleCompanyStatistics();
                             }}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                              permissions.companies.statistics !== false ? 'bg-[#0b4da2]' : 'bg-slate-300'
-                            }`}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${permissions.companies.statistics !== false ? 'bg-[#0b4da2]' : 'bg-slate-300'
+                              }`}
                           >
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                permissions.companies.statistics !== false ? 'translate-x-5' : 'translate-x-0'
-                              }`}
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${permissions.companies.statistics !== false ? 'translate-x-5' : 'translate-x-0'
+                                }`}
                             />
                           </button>
                         </div>
@@ -1372,26 +1400,23 @@ export default function EmployeeFormFullPage({
                           {/* Quick Toggle All Cards Banner */}
                           <div
                             onClick={handleToggleAllCompanyCards}
-                            className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${
-                              isAllCompanyCardsSelected
-                                ? 'bg-blue-50/80 border-blue-300 text-blue-950'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/70'
-                            }`}
+                            className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer select-none transition-all ${isAllCompanyCardsSelected
+                              ? 'bg-blue-50/80 border-blue-300 text-blue-950'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/70'
+                              }`}
                           >
                             <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-4 h-4 rounded flex items-center justify-center transition-colors ${
-                                  isAllCompanyCardsSelected ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
-                                }`}
+                                className={`w-4 h-4 rounded flex items-center justify-center transition-colors ${isAllCompanyCardsSelected ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
+                                  }`}
                               >
                                 {isAllCompanyCardsSelected && <Check size={10} strokeWidth={3} />}
                               </div>
                               <div className="text-xs font-bold">Grant All Foreign Customer Cards Access (Full Overview)</div>
                             </div>
                             <span
-                              className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                                isAllCompanyCardsSelected ? 'bg-blue-200 text-blue-900 border border-blue-300' : 'bg-slate-200 text-slate-600'
-                              }`}
+                              className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isAllCompanyCardsSelected ? 'bg-blue-200 text-blue-900 border border-blue-300' : 'bg-slate-200 text-slate-600'
+                                }`}
                             >
                               {isAllCompanyCardsSelected ? 'All Cards Allowed' : 'Custom Subset'}
                             </span>
@@ -1405,16 +1430,14 @@ export default function EmployeeFormFullPage({
                                 <div
                                   key={card.id}
                                   onClick={() => handleToggleCompanyCard(card.id, card.card_key)}
-                                  className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${
-                                    checked
-                                      ? 'border-[#0b4da2] bg-blue-50/70 shadow-2xs ring-1 ring-blue-200'
-                                      : 'border-slate-200 hover:border-slate-300 bg-white'
-                                  }`}
+                                  className={`flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none ${checked
+                                    ? 'border-[#0b4da2] bg-blue-50/70 shadow-2xs ring-1 ring-blue-200'
+                                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                                    }`}
                                 >
                                   <div
-                                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${
-                                      checked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
-                                    }`}
+                                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${checked ? 'bg-[#0b4da2] text-white' : 'border border-slate-300 bg-white'
+                                      }`}
                                   >
                                     {checked && <Check size={10} strokeWidth={3} />}
                                   </div>
@@ -1502,22 +1525,21 @@ export default function EmployeeFormFullPage({
                   </td>
                   <td className="py-3.5 px-3 text-right">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        permissions.customers.view
-                          ? permissions.customers.delete
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : permissions.customers.edit
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${permissions.customers.view
+                        ? permissions.customers.delete
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : permissions.customers.edit
                             ? 'bg-blue-50 text-blue-700 border border-blue-200'
                             : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-400'
-                      }`}
+                        : 'bg-slate-100 text-slate-400'
+                        }`}
                     >
                       {permissions.customers.view
                         ? permissions.customers.delete
                           ? 'Full Control'
                           : permissions.customers.edit || permissions.customers.create
-                          ? 'Create + Edit'
-                          : 'View Only'
+                            ? 'Create + Edit'
+                            : 'View Only'
                         : 'No Access'}
                     </span>
                   </td>
@@ -1531,7 +1553,7 @@ export default function EmployeeFormFullPage({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                              Foreign Customer Sub-Modules &amp; Ledger Clearances
+                              Foreign Customer Modules &amp; Cards Access (Dashboard, Wallet, Documents &amp; Stat Cards)
                             </span>
                             <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full">
                               Granular Access
@@ -1577,11 +1599,10 @@ export default function EmployeeFormFullPage({
                             return (
                               <label
                                 key={sub.key}
-                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer select-none ${
-                                  isChecked
-                                    ? 'border-emerald-300 bg-white shadow-2xs'
-                                    : 'border-slate-200 bg-slate-50 text-slate-400'
-                                }`}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer select-none ${isChecked
+                                  ? 'border-emerald-300 bg-white shadow-2xs'
+                                  : 'border-slate-200 bg-slate-50 text-slate-400'
+                                  }`}
                               >
                                 <input
                                   type="checkbox"
@@ -1667,22 +1688,21 @@ export default function EmployeeFormFullPage({
                   </td>
                   <td className="py-3.5 px-3 text-right">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        permissions.services.view
-                          ? permissions.services.delete
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : permissions.services.edit
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${permissions.services.view
+                        ? permissions.services.delete
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : permissions.services.edit
                             ? 'bg-blue-50 text-blue-700 border border-blue-200'
                             : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-400'
-                      }`}
+                        : 'bg-slate-100 text-slate-400'
+                        }`}
                     >
                       {permissions.services.view
                         ? permissions.services.delete
                           ? 'Full Control'
                           : permissions.services.edit || permissions.services.create
-                          ? 'Edit Cards'
-                          : 'View Only'
+                            ? 'Edit Cards'
+                            : 'View Only'
                         : 'No Access'}
                     </span>
                   </td>
@@ -1725,13 +1745,12 @@ export default function EmployeeFormFullPage({
                   <td className="py-3.5 px-3 text-center text-slate-300 font-mono">—</td>
                   <td className="py-3.5 px-3 text-right">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                        permissions.passwords.view
-                          ? permissions.passwords.edit
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-400'
-                      }`}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${permissions.passwords.view
+                        ? permissions.passwords.edit
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-400'
+                        }`}
                     >
                       {permissions.passwords.view ? (permissions.passwords.edit ? 'View + Edit' : 'View Only') : 'No Access'}
                     </span>

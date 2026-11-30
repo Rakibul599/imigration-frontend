@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   Building2,
@@ -177,6 +178,8 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
   const [country, setCountry] = useState('Bangladesh');
   const [passportIssueDate, setPassportIssueDate] = useState('');
   const [passportExpireDate, setPassportExpireDate] = useState('');
+  const [bloodGroup, setBloodGroup] = useState<string>('');
+  const [medicalStatus, setMedicalStatus] = useState<string>('Healthy');
   const [leavingAddress, setLeavingAddress] = useState(() => searchParams.get('address') || searchParams.get('leaving_address') || '');
   const [phone, setPhone] = useState(() => searchParams.get('phone') || '');
   const [email, setEmail] = useState(() => searchParams.get('email') || '');
@@ -460,6 +463,8 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
     setCountry(cust.country || 'Bangladesh');
     setPassportIssueDate(cust.passport_issue_date || '');
     setPassportExpireDate(cust.passport_expire_date || '');
+    setBloodGroup(cust.blood_group || '');
+    setMedicalStatus(cust.medical_status || 'Healthy');
     setLeavingAddress(cust.leaving_address || '');
     setPhone(cust.phone || cust.worker_phone || '');
     setEmail(cust.email || '');
@@ -861,6 +866,8 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
       country: country.trim(),
       passport_issue_date: passportIssueDate,
       passport_expire_date: passportExpireDate,
+      blood_group: bloodGroup || undefined,
+      medical_status: medicalStatus || undefined,
       leaving_address: leavingAddress.trim(),
       phone: phone.trim(),
       email: email.trim(),
@@ -1475,6 +1482,50 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 onChange={(e) => setCountry(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Card: Medical Information */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
+            <Activity size={15} className="text-[#0b4da2]" />
+            <span>Medical Information</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Blood Group
+              </label>
+              <select
+                disabled={effectiveIsViewMode}
+                value={bloodGroup}
+                onChange={(e) => setBloodGroup(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
+              >
+                <option value="">Select Blood Group</option>
+                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => (
+                  <option key={bg} value={bg}>
+                    {bg}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Medical Status
+              </label>
+              <select
+                disabled={effectiveIsViewMode}
+                value={medicalStatus}
+                onChange={(e) => setMedicalStatus(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
+              >
+                <option value="Healthy">Healthy</option>
+                <option value="Unhealthy">Unhealthy</option>
+              </select>
             </div>
           </div>
         </div>
@@ -2152,185 +2203,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
           )}
         </div>
 
-        {/* Card 5: Multiple Upload Documents (Name + Date of Issue + Date of Expire + Attachment) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                <FileText size={15} className="text-[#0b4da2]" />
-                <span>Upload Documents (Passports, NID, Visa, Medical &amp; Certs)</span>
-              </div>
-              <p className="text-[11px] text-slate-500 m-0 mt-0.5">
-                {effectiveIsViewMode
-                  ? `Uploaded document dossiers for this worker (${documents.length} files attached).`
-                  : 'Attach customer records with document name, date of issue, date of expire, and file attachment.'}
-              </p>
-            </div>
-            {!effectiveIsViewMode && (
-              <button
-                type="button"
-                onClick={handleAddDocumentRow}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0b4da2] hover:text-[#072a6b] bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl border border-blue-200 transition-colors cursor-pointer self-start sm:self-auto shrink-0"
-              >
-                <Plus size={14} />
-                <span>Add Document Attachment</span>
-              </button>
-            )}
-          </div>
-
-          {documents.length === 0 ? (
-            <div className="border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 bg-slate-50/50">
-              <FileText size={32} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-xs font-semibold text-slate-600 m-0">No document attachments uploaded for this worker.</p>
-              {!effectiveIsViewMode && (
-                <>
-                  <p className="text-[11px] text-slate-400 mt-1 mb-3">
-                    Upload passport copy, national ID, visa, work permit, medical reports, or certificates.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleAddDocumentRow}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083a7c] px-3.5 py-1.5 rounded-lg border-0 transition-colors cursor-pointer shadow-xs"
-                  >
-                    <Plus size={13} />
-                    <span>Add First Document</span>
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {documents.map((doc, idx) => (
-                <div
-                  key={idx}
-                  className="bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition-all"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-                    {/* 1. Document Name */}
-                    <div className="lg:col-span-3">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                        Document Name #{idx + 1}
-                      </label>
-                      <input
-                        type="text"
-                        disabled={effectiveIsViewMode}
-                        value={doc.name}
-                        onChange={(e) => handleDocumentFieldChange(idx, 'name', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 font-medium focus:outline-hidden focus:border-[#0b4da2] disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
-                      />
-                    </div>
-
-                    {/* 2. Select Service Card */}
-                    <div className="lg:col-span-3">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                        <span>Select Service Card</span>
-                      </label>
-                      <select
-                        value={doc.service_id || ''}
-                        disabled={effectiveIsViewMode}
-                        onChange={(e) => handleDocumentServiceChange(idx, e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900 font-medium focus:outline-hidden focus:border-[#0b4da2] disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
-                      >
-                        <option value="">General Document</option>
-                        {selectableServices.map((svc) => (
-                          <option key={svc.id} value={svc.id}>
-                            {svc.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 3. Date of Issue */}
-                    <div className="lg:col-span-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                        Date of Issue
-                      </label>
-                      <input
-                        type="date"
-                        disabled={effectiveIsViewMode}
-                        value={doc.issue_date || ''}
-                        onChange={(e) => handleDocumentFieldChange(idx, 'issue_date', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-[#0b4da2] disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
-                      />
-                    </div>
-
-                    {/* 4. Date of Expire */}
-                    <div className="lg:col-span-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                        Date of Expire
-                      </label>
-                      <input
-                        type="date"
-                        disabled={effectiveIsViewMode}
-                        value={doc.expire_date || ''}
-                        onChange={(e) => handleDocumentFieldChange(idx, 'expire_date', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-[#0b4da2] disabled:opacity-80 disabled:cursor-not-allowed disabled:bg-slate-100/70"
-                      />
-                    </div>
-
-                    {/* 5. Attachment & Delete */}
-                    <div className="lg:col-span-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                        Attachment
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        {!effectiveIsViewMode ? (
-                          <>
-                            <label className="inline-flex items-center gap-1 px-2.5 py-2 bg-white border border-slate-300 hover:border-[#0b4da2] text-slate-700 hover:text-[#0b4da2] text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0">
-                              <Upload size={12} />
-                              <span>{doc.url || doc.dataUrl ? 'Replace' : 'Upload'}</span>
-                              <input
-                                type="file"
-                                className="hidden"
-                                accept="image/*,.pdf,.doc,.docx"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) handleDocumentFileChange(idx, f);
-                                }}
-                              />
-                            </label>
-                            {doc.url || doc.dataUrl ? (
-                              <div className="flex items-center gap-1 text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-1.5 rounded border border-emerald-200 truncate flex-1 font-mono">
-                                <Check size={11} className="shrink-0 text-emerald-600" />
-                                <span className="truncate" title={doc.size || 'Attached'}>
-                                  {doc.size || 'Attached'}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 italic flex-1 truncate">No file</span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveDocumentRow(idx)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer border-0 bg-transparent shrink-0"
-                              title="Remove document row"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </>
-                        ) : (
-                          doc.url || doc.dataUrl ? (
-                            <a
-                              href={getFileUrl(doc.url || doc.dataUrl)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#0b4da2] text-xs font-bold rounded-lg transition-colors no-underline flex-1 truncate"
-                            >
-                              <Eye size={13} className="shrink-0" />
-                              <span className="truncate">View File</span>
-                            </a>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 italic flex-1 truncate">No file attached</span>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Card 5 (Documents Upload has been moved to dedicated Foreign Customer Documents Upload page) */}
 
         {/* Card 6: Account Status & Submit Actions */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">

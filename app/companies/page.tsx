@@ -39,7 +39,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CompanyPaymentModal, { PaymentTabType } from '@/components/CompanyPaymentModal';
 import AddWalletModal, { AddWalletSubmitPayload } from '@/components/AddWalletModal';
-import { Company } from '@/lib/companies';
+import { Company, resolveFileUrl } from '@/lib/companies';
 import {
   AuthUser,
   getCurrentUser,
@@ -301,11 +301,11 @@ export default function CompaniesPage() {
 
     fetchInvoices()
       .then((list) => setInvoices(list))
-      .catch(() => {});
+      .catch(() => { });
 
     fetchCustomerPendings()
       .then((list) => setCustomerPendings(list))
-      .catch(() => {});
+      .catch(() => { });
 
     const unsubscribe = subscribeToCompanyChanges(() => {
       setCompanyList(getStoredCompanies());
@@ -330,7 +330,9 @@ export default function CompaniesPage() {
   }, [router]);
 
   // Permission evaluation
-  const isEmployeeRole = currentUser?.role === 'Employee';
+  const isEmployeeRole = Boolean(
+    currentUser?.role && currentUser.role.toLowerCase() === 'employee'
+  );
   const isCustomerRole = currentUser?.role === 'Customer' || currentUser?.role === 'Worker';
   const isMasterAdminRole = currentUser?.role === 'MasterAdmin';
   const isRestrictedRole = isEmployeeRole || isMasterAdminRole || isCustomerRole;
@@ -342,7 +344,7 @@ export default function CompaniesPage() {
   // Filter companies: strictly restrict for employees and master admins to their assigned_companies
   const accessibleCompanies = isRestrictedRole
     ? companyList.filter((c) => {
-      const assigned = Array.isArray(currentUser?.assigned_companies)
+      const assigned = currentUser && Array.isArray(currentUser.assigned_companies)
         ? currentUser.assigned_companies
         : [];
       if (assigned.length === 0) return false;
@@ -560,10 +562,10 @@ export default function CompaniesPage() {
         (paymentInfo.tab === 'wallet'
           ? 'Wallet Payment'
           : paymentInfo.tab === 'cash'
-          ? 'Cash Payment'
-          : paymentInfo.tab === 'online'
-          ? 'Online FPX Transfer'
-          : 'Debit/Credit Card');
+            ? 'Cash Payment'
+            : paymentInfo.tab === 'online'
+              ? 'Online FPX Transfer'
+              : 'Debit/Credit Card');
       const payReference = paymentInfo.reference;
       const payBankName = paymentInfo.bankName || payingCompany.bankName || 'Maybank';
       const payNotes = paymentInfo.notes || `Package payment (${selectedPlanName}) for ${payingCompany.name}`;
@@ -777,10 +779,20 @@ export default function CompaniesPage() {
   };
 
   const primaryCompany = accessibleCompanies[0] || companyList[0] || null;
-  const primaryExpiry = primaryCompany?.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at || null;
-  const primaryCountdown = getCountdownInfo(primaryExpiry);
   const isPrimaryTrial = primaryCompany?.subscription_status === 'trial_active' || currentUser?.trial_status === 'trial_active';
-  const primaryPlanLabel = getPlanLabel(primaryCompany?.subscription_plan_key || currentUser?.subscription_package, isPrimaryTrial);
+  const primaryRawPlanKey = primaryCompany?.subscription_plan_key || currentUser?.subscription_package || '';
+  const isPrimaryFree =
+    primaryRawPlanKey.toLowerCase().includes('free') ||
+    primaryCompany?.subscription_status === 'free_active';
+  const primaryExpiry = isPrimaryFree
+    ? null
+    : (primaryCompany?.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at || null);
+  const primaryCountdown = isPrimaryFree
+    ? { hasExpiry: false, isExpired: false, isExpiringSoon: false, label: '—' }
+    : getCountdownInfo(primaryExpiry);
+  const primaryPlanLabel = isPrimaryFree
+    ? 'Free Plan'
+    : getPlanLabel(primaryRawPlanKey, isPrimaryTrial);
 
   if (isAuthChecking || !currentUser) {
     return (
@@ -833,121 +845,129 @@ export default function CompaniesPage() {
         </div>
         <div className="w-full border-b border-slate-200 mb-6" />
 
-        {/* Company Activation Information Card */}
-        <div className="admin-stat-card mb-6 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-xs">
-          <div className="flex items-start sm:items-center gap-3.5 pb-4 border-b border-slate-100">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold shrink-0 shadow-md shadow-emerald-500/20">
-              <ShieldCheck size={26} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">
-                  Company Activation Information
-                </h2>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Activation Active
-                </span>
+        {/* Company Activation Information Card (Hidden for Employee) */}
+        {!isEmployeeRole && (
+          <div className="admin-stat-card mb-6 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-xs">
+            <div className="flex items-start sm:items-center gap-3.5 pb-4 border-b border-slate-100">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold shrink-0 shadow-md shadow-emerald-500/20">
+                <ShieldCheck size={26} />
               </div>
-              <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Subscription license and enterprise access details for your authorized employer entities.
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Metrics / Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
-            {/* 1. Plan Package */}
-            <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Plan Package
-              </span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <Sparkles size={16} className="text-blue-600 shrink-0" />
-                <span className="font-bold text-slate-800 text-sm">
-                  {primaryPlanLabel}
-                </span>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">
+                    Company Activation Information
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Activation Active
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 m-0 mt-0.5">
+                  Subscription license and enterprise access details for your authorized employer entities.
+                </p>
               </div>
             </div>
 
-            {/* 2. Expire Date */}
-            <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Expire Date
-              </span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <CalendarClock size={16} className="text-indigo-600 shrink-0" />
-                <span className="font-bold text-slate-800 text-sm font-mono">
-                  {primaryExpiry ? (
-                    new Date(primaryExpiry).toLocaleDateString('en-GB', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                  ) : (
-                    <span className="text-slate-400 font-sans font-normal text-xs">Active License</span>
-                  )}
+            {/* Quick Metrics / Details Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
+              {/* 1. Plan Package */}
+              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Plan Package
                 </span>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <Sparkles size={16} className="text-blue-600 shrink-0" />
+                  <span className="font-bold text-slate-800 text-sm">
+                    {primaryPlanLabel}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {/* 3. Live Countdown */}
-            <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Remaining Duration
-              </span>
-              <div className="mt-1.5">
-                {primaryCountdown.hasExpiry ? (
-                  <div
-                    suppressHydrationWarning
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold font-mono tracking-tight shadow-2xs ${primaryCountdown.isExpired
+              {/* 2. Expire Date */}
+              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Expire Date
+                </span>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <CalendarClock size={16} className="text-indigo-600 shrink-0" />
+                  <span className="font-bold text-slate-800 text-sm font-mono">
+                    {isPrimaryFree ? (
+                      '—'
+                    ) : primaryExpiry ? (
+                      new Date(primaryExpiry).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    ) : (
+                      '—'
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {/* 3. Live Countdown */}
+              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Remaining Duration
+                </span>
+                <div className="mt-1.5">
+                  {isPrimaryFree ? (
+                    <span className="font-bold text-slate-500 text-sm flex items-center gap-1.5 font-mono">
+                      —
+                    </span>
+                  ) : primaryCountdown.hasExpiry ? (
+                    <div
+                      suppressHydrationWarning
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold font-mono tracking-tight shadow-2xs ${primaryCountdown.isExpired
                         ? 'bg-rose-50 text-rose-700 border border-rose-200'
                         : primaryCountdown.isExpiringSoon
                           ? 'bg-amber-50 text-amber-800 border border-amber-300'
                           : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      }`}
-                  >
-                    {primaryCountdown.isExpired ? (
-                      <AlertCircle size={13} className="text-rose-600 shrink-0" />
-                    ) : primaryCountdown.isExpiringSoon ? (
-                      <Hourglass size={13} className="text-amber-600 shrink-0" />
-                    ) : (
-                      <Clock size={13} className="text-emerald-600 shrink-0" />
-                    )}
-                    <span suppressHydrationWarning>{primaryCountdown.label}</span>
-                  </div>
-                ) : (
-                  <span className="font-bold text-emerald-600 text-sm flex items-center gap-1.5">
-                    <CheckCircle2 size={16} /> Fully Active
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* 4. Logged in Identity */}
-            <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Authorized Account
-              </span>
-              <div className="mt-1 text-xs">
-                <div className="font-bold text-slate-800 truncate" title={currentUser?.name}>
-                  {currentUser?.name}
+                        }`}
+                    >
+                      {primaryCountdown.isExpired ? (
+                        <AlertCircle size={13} className="text-rose-600 shrink-0" />
+                      ) : primaryCountdown.isExpiringSoon ? (
+                        <Hourglass size={13} className="text-amber-600 shrink-0" />
+                      ) : (
+                        <Clock size={13} className="text-emerald-600 shrink-0" />
+                      )}
+                      <span suppressHydrationWarning>{primaryCountdown.label}</span>
+                    </div>
+                  ) : (
+                    <span className="font-bold text-slate-500 text-sm flex items-center gap-1.5 font-mono">
+                      —
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                  ID: {currentUser?.employee_code || currentUser?.username || 'masteradmin'} • {accessibleCompanies.length} {accessibleCompanies.length === 1 ? 'Company' : 'Companies'}
+              </div>
+
+              {/* 4. Logged in Identity */}
+              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Authorized Account
+                </span>
+                <div className="mt-1 text-xs">
+                  <div className="font-bold text-slate-800 truncate" title={currentUser?.name}>
+                    {currentUser?.name}
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                    ID: {currentUser?.employee_code || currentUser?.username || 'masteradmin'} • {accessibleCompanies.length} {accessibleCompanies.length === 1 ? 'Company' : 'Companies'}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
 
         {/* Action Feedback Banner */}
         {actionFeedback && (
           <div
             className={`mb-5 p-3.5 rounded-xl flex items-center justify-between gap-3 text-xs font-semibold animate-in fade-in duration-200 ${actionFeedback.type === 'success'
-                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                : 'bg-blue-50 border border-blue-200 text-blue-900'
+              ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+              : 'bg-blue-50 border border-blue-200 text-blue-900'
               }`}
           >
             <div className="flex items-center gap-2">
@@ -964,7 +984,7 @@ export default function CompaniesPage() {
         )}
 
         {/* Subscription Alert (if clicked) */}
-        {showSubscriptionAlert && (
+        {!isEmployeeRole && showSubscriptionAlert && (
           <div className="mb-6 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-4 flex items-center justify-between gap-4 text-xs animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
               <Sparkles className="text-blue-600 shrink-0" size={18} />
@@ -1007,363 +1027,459 @@ export default function CompaniesPage() {
         {/* The Table Matching User Screenshot */}
         <div className="bg-white border border-slate-300 rounded-sm shadow-xs overflow-hidden">
           <div className="w-full overflow-x-auto scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-100">
-            <table className="w-full min-w-[1630px] text-left border-collapse">
-            <thead>
-              <tr className="bg-[#1f9343] text-white text-xs font-semibold select-none">
-                <th
-                  onClick={() => toggleSort('name')}
-                  className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[280px]"
-                  title="Click to sort by Company Name"
-                >
-                  <div className="flex items-center justify-between">
-                    <span>Company Name</span>
-                    <span className="text-xs leading-none font-bold opacity-80">
-                      {sortField === 'name' ? (sortAsc ? '↑' : '↓') : '↕'}
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[170px]">
-                  Remark
-                </th>
-                <th
-                  onClick={() => toggleSort('balance')}
-                  className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[210px]"
-                  title="Click to sort by Account Balance"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Wallet size={12} className="opacity-90" />
-                      <span>Account Balance</span>
-                    </span>
-                    <span className="text-xs leading-none font-bold opacity-80">
-                      {sortField === 'balance' ? (sortAsc ? '↑' : '↓') : '↕'}
-                    </span>
-                  </div>
-                </th>
-                <th
-                  onClick={() => toggleSort('due')}
-                  className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[200px]"
-                  title="Click to sort by Due Amount"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <CreditCard size={12} className="opacity-90" />
-                      <span>Due Amount</span>
-                    </span>
-                    <span className="text-xs leading-none font-bold opacity-80">
-                      {sortField === 'due' ? (sortAsc ? '↑' : '↓') : '↕'}
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[170px]">
-                  Expire Date
-                </th>
-                <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[200px] text-center">
-                  <span className="inline-flex items-center justify-center gap-1.5">
-                    <Clock size={12} className="opacity-90" />
-                    <span>Countdown</span>
-                  </span>
-                </th>
-                <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[180px] text-center">
-                  <span className="inline-flex items-center justify-center gap-1.5">
-                    <RefreshCw size={12} className="opacity-90" />
-                    <span>Auto Renewal</span>
-                  </span>
-                </th>
-                <th className="py-3.5 px-4 text-right font-semibold min-w-[220px]">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 text-xs">
-              {filtered.map((company) => {
-                const compExpiry = company.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at;
-                const compCountdown = getCountdownInfo(compExpiry);
-                const compIsTrial = company.subscription_status === 'trial_active';
-                const compPlan = getPlanLabel(company.subscription_plan_key, compIsTrial);
-                const dueInfo = getCompanyDueInfo(company);
-
-                return (
-                  <tr
-                    key={company.id}
-                    className="hover:bg-slate-50/70 transition-colors group"
-                  >
-                    {/* 1. Company Name & ROC */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle">
-                      <div className="flex flex-col">
-                        <Link
-                          href={`/services?company=${encodeURIComponent(company.id)}`}
-                          className="text-blue-600 hover:text-blue-800 hover:underline font-bold text-xs leading-snug tracking-tight block"
-                          title={company.name}
-                        >
-                          {company.name}
-                        </Link>
-                        <span className="text-[11px] text-slate-400 font-mono mt-0.5">
-                          {company.roc ? `ROC: ${company.roc}` : 'No ROC'}
+            <table className={`w-full text-left border-collapse ${isEmployeeRole ? '' : 'min-w-[1630px]'}`}>
+              <thead>
+                <tr className="bg-[#1f9343] text-white text-xs font-semibold select-none">
+                  {isEmployeeRole ? (
+                    <>
+                      <th
+                        onClick={() => toggleSort('name')}
+                        className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors w-1/2"
+                        title="Click to sort by Company Name"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span>Company Name</span>
+                          <span className="text-xs leading-none font-bold opacity-80">
+                            {sortField === 'name' ? (sortAsc ? '↑' : '↓') : '↕'}
+                          </span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 font-semibold w-1/2">
+                        Employee Name
+                      </th>
+                    </>
+                  ) : (
+                    <>
+                      <th
+                        onClick={() => toggleSort('name')}
+                        className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[280px]"
+                        title="Click to sort by Company Name"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span>Company Name</span>
+                          <span className="text-xs leading-none font-bold opacity-80">
+                            {sortField === 'name' ? (sortAsc ? '↑' : '↓') : '↕'}
+                          </span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[170px]">
+                        Remark
+                      </th>
+                      <th
+                        onClick={() => toggleSort('balance')}
+                        className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[210px]"
+                        title="Click to sort by Account Balance"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <Wallet size={12} className="opacity-90" />
+                            <span>Account Balance</span>
+                          </span>
+                          <span className="text-xs leading-none font-bold opacity-80">
+                            {sortField === 'balance' ? (sortAsc ? '↑' : '↓') : '↕'}
+                          </span>
+                        </div>
+                      </th>
+                      <th
+                        onClick={() => toggleSort('due')}
+                        className="py-3.5 px-4 border-r border-green-600/60 cursor-pointer hover:bg-[#1a7f39] transition-colors min-w-[200px]"
+                        title="Click to sort by Due Amount"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <CreditCard size={12} className="opacity-90" />
+                            <span>Due Amount</span>
+                          </span>
+                          <span className="text-xs leading-none font-bold opacity-80">
+                            {sortField === 'due' ? (sortAsc ? '↑' : '↓') : '↕'}
+                          </span>
+                        </div>
+                      </th>
+                      <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[170px]">
+                        Expire Date
+                      </th>
+                      <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[200px] text-center">
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <Clock size={12} className="opacity-90" />
+                          <span>Countdown</span>
                         </span>
-                      </div>
-                    </td>
+                      </th>
+                      <th className="py-3.5 px-4 border-r border-green-600/60 font-semibold min-w-[180px] text-center">
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <RefreshCw size={12} className="opacity-90" />
+                          <span>Auto Renewal</span>
+                        </span>
+                      </th>
+                      <th className="py-3.5 px-4 text-right font-semibold min-w-[220px]">
+                        Actions
+                      </th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-xs">
+                {filtered.map((company) => {
+                  if (isEmployeeRole) {
+                    return (
+                      <tr
+                        key={company.id}
+                        className="hover:bg-slate-50/70 transition-colors group"
+                      >
+                        {/* 1. Company Name */}
+                        <td className="py-3.5 px-4 border-r border-slate-200 align-middle">
+                          <div className="flex items-center gap-3">
+                            {company.logo ? (
+                              <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                                <img
+                                  src={resolveFileUrl(company.logo)}
+                                  alt={company.name}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 font-bold flex items-center justify-center shrink-0 text-xs">
+                                <Building2 size={18} />
+                              </div>
+                            )}
+                            <div className="flex flex-col">
+                              <Link
+                                href={`/services?company=${encodeURIComponent(company.id)}`}
+                                className="text-blue-600 hover:text-blue-800 hover:underline font-bold text-xs leading-snug tracking-tight block"
+                                title={company.name}
+                              >
+                                {company.name}
+                              </Link>
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400 font-mono">
+                                <span>{company.roc ? `ROC: ${company.roc}` : 'No ROC'}</span>
+                                {company.sector && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="text-slate-500 font-sans">{company.sector}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
 
-                    {/* 2. Remark (Sector) */}
-                    <td className="py-3 px-4 border-r border-slate-200 text-slate-600 align-middle">
-                      <span className="text-xs font-medium text-slate-700 px-2 py-0.5 rounded bg-slate-100 border border-slate-200/80 inline-block" title={company.sector || '—'}>
-                        {company.sector || '—'}
-                      </span>
-                    </td>
+                        {/* 2. Employee Name */}
+                        <td className="py-3.5 px-4 align-middle">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#072d62] to-[#0b4da2] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                              {(currentUser?.name || 'E').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <span className="font-bold text-slate-800 text-xs block">
+                                {currentUser?.name || 'Employee'}
+                              </span>
+                              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono mt-0.5">
+                                <span>ID: {currentUser?.employee_code || currentUser?.username || '—'}</span>
+                                <span>•</span>
+                                <span className="text-emerald-700 font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                                  {currentUser?.role || 'Employee'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
 
-                    {/* 3. Account Balance */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
+                  const compIsTrial = company.subscription_status === 'trial_active';
+                  const compRawPlanKey = company.subscription_plan_key || currentUser?.subscription_package || '';
+                  const compIsFree =
+                    compRawPlanKey.toLowerCase().includes('free') ||
+                    company.subscription_status === 'free_active';
+                  const compExpiry = compIsFree
+                    ? null
+                    : (company.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at);
+                  const compCountdown = compIsFree
+                    ? { hasExpiry: false, isExpired: false, isExpiringSoon: false, label: '—' }
+                    : getCountdownInfo(compExpiry);
+                  const compPlan = compIsFree
+                    ? 'Free Plan'
+                    : getPlanLabel(compRawPlanKey, compIsTrial);
+                  const dueInfo = getCompanyDueInfo(company);
+
+                  return (
+                    <tr
+                      key={company.id}
+                      className="hover:bg-slate-50/70 transition-colors group"
+                    >
+                      {/* 1. Company Name & ROC */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle">
+                        <div className="flex flex-col">
+                          <Link
+                            href={`/services?company=${encodeURIComponent(company.id)}`}
+                            className="text-blue-600 hover:text-blue-800 hover:underline font-bold text-xs leading-snug tracking-tight block"
+                            title={company.name}
+                          >
+                            {company.name}
+                          </Link>
+                          <span className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            {company.roc ? `ROC: ${company.roc}` : 'No ROC'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* 2. Remark (Sector) */}
+                      <td className="py-3 px-4 border-r border-slate-200 text-slate-600 align-middle">
+                        <span className="text-xs font-medium text-slate-700 px-2 py-0.5 rounded bg-slate-100 border border-slate-200/80 inline-block" title={company.sector || '—'}>
+                          {company.sector || '—'}
+                        </span>
+                      </td>
+
+                      {/* 3. Account Balance */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-[10px] text-slate-400 font-mono font-semibold">RM</span>
+                              <span className="font-mono font-bold text-xs text-emerald-700">
+                                {(Number(company.wallet_balance) || 0).toLocaleString('en-MY', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </span>
+                            </div>
+                            <span
+                              className="text-[10px] text-slate-400 font-mono leading-none block mt-0.5"
+                              title={company.wallet_account_no || `ID: ${company.id}`}
+                            >
+                              {company.wallet_account_no
+                                ? `Acc: ${company.wallet_account_no}`
+                                : `ID: ${company.id}`}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => openWalletModal(company)}
+                            title={`Add Balance for ${company.name}`}
+                            className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                          >
+                            + Top Up
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* 4. Due Amount */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-baseline gap-1">
                             <span className="text-[10px] text-slate-400 font-mono font-semibold">RM</span>
-                            <span className="font-mono font-bold text-xs text-emerald-700">
-                              {(Number(company.wallet_balance) || 0).toLocaleString('en-MY', {
+                            <span
+                              className={`font-mono font-bold text-xs ${dueInfo.totalDue > 0
+                                ? 'text-rose-600'
+                                : 'text-slate-800'
+                                }`}
+                            >
+                              {dueInfo.totalDue.toLocaleString('en-MY', {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
                               })}
                             </span>
                           </div>
-                          <span
-                            className="text-[10px] text-slate-400 font-mono leading-none block mt-0.5"
-                            title={company.wallet_account_no || `ID: ${company.id}`}
-                          >
-                            {company.wallet_account_no
-                              ? `Acc: ${company.wallet_account_no}`
-                              : `ID: ${company.id}`}
+
+                          {dueInfo.totalDue > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => openPaymentModal(company)}
+                              title={`Pay Due RM ${dueInfo.totalDue.toFixed(2)}`}
+                              className="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                            >
+                              Pay Due
+                            </button>
+                          ) : (
+                            <span className="text-xs font-semibold text-emerald-700 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 shrink-0">
+                              Cleared
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 5. Expire Date */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle">
+                        <div className="flex flex-col">
+                          <span className="font-mono text-xs font-semibold text-slate-800">
+                            {compIsFree
+                              ? '—'
+                              : compExpiry
+                                ? new Date(compExpiry).toLocaleDateString('en-GB', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })
+                                : '—'}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            {compPlan}
                           </span>
                         </div>
+                      </td>
 
-                        <button
-                          type="button"
-                          onClick={() => openWalletModal(company)}
-                          title={`Add Balance for ${company.name}`}
-                          className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
-                        >
-                          + Top Up
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* 4. Due Amount */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-[10px] text-slate-400 font-mono font-semibold">RM</span>
+                      {/* 6. Countdown (Dedicated Column) */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle text-center whitespace-nowrap">
+                        {!compIsFree && compCountdown.hasExpiry ? (
                           <span
-                            className={`font-mono font-bold text-xs ${
-                              dueInfo.totalDue > 0
-                                ? 'text-rose-600'
-                                : 'text-slate-800'
-                            }`}
+                            suppressHydrationWarning
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold border ${compCountdown.isExpired
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : compCountdown.isExpiringSoon
+                                ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
                           >
-                            {dueInfo.totalDue.toLocaleString('en-MY', {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
+                            {compCountdown.isExpired ? (
+                              <AlertCircle size={11} className="text-rose-500 shrink-0" />
+                            ) : (
+                              <Clock size={11} className="text-emerald-500 shrink-0" />
+                            )}
+                            <span suppressHydrationWarning>{compCountdown.label}</span>
                           </span>
-                        </div>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium font-mono">—</span>
+                        )}
+                      </td>
 
-                        {dueInfo.totalDue > 0 ? (
+                      {/* 7. Auto Renewal (Dedicated Column) */}
+                      <td className="py-3 px-4 border-r border-slate-200 align-middle text-center whitespace-nowrap">
+                        <div className="inline-flex flex-col items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(company.auto_renewal)}
+                            disabled={togglingAutoRenewal === company.id}
+                            onClick={() => handleToggleAutoRenewal(company)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${company.auto_renewal
+                              ? 'bg-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.4)]'
+                              : 'bg-slate-300 dark:bg-slate-600'
+                              }`}
+                            title={
+                              company.auto_renewal
+                                ? 'Auto-renewal is ON: Automatically debits plan fee from wallet when subscription expires'
+                                : 'Auto-renewal is OFF: Click to enable automatic monthly wallet debit'
+                            }
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${company.auto_renewal ? 'translate-x-4' : 'translate-x-0'
+                                }`}
+                            />
+                          </button>
+
+                          {company.auto_renewal ? (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-bold ${(company.wallet_balance ?? 0) >= 199
+                                ? 'text-emerald-700'
+                                : (company.wallet_balance ?? 0) > 0
+                                  ? 'text-amber-700'
+                                  : 'text-rose-600'
+                                }`}
+                              title={`Current Wallet: RM ${(company.wallet_balance ?? 0).toFixed(2)}`}
+                            >
+                              <span>Active</span>
+                              <span className="text-[10px] font-normal opacity-85">
+                                (RM {(company.wallet_balance ?? 0).toFixed(0)})
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-medium">Off</span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 8. Actions */}
+                      <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => openPaymentModal(company)}
-                            title={`Pay Due RM ${dueInfo.totalDue.toFixed(2)}`}
-                            className="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 shadow-2xs hover:shadow transition-all inline-flex items-center gap-1.5 cursor-pointer border-0"
+                            title={`Record Payment for ${company.name}`}
                           >
-                            Pay Due
+                            <DollarSign size={13} />
+                            <span>Payment</span>
                           </button>
-                        ) : (
-                          <span className="text-xs font-semibold text-emerald-700 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 shrink-0">
-                            Cleared
-                          </span>
-                        )}
-                      </div>
-                    </td>
 
-                    {/* 5. Expire Date */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle">
-                      <div className="flex flex-col">
-                        <span className="font-mono text-xs font-semibold text-slate-800">
-                          {compExpiry
-                            ? new Date(compExpiry).toLocaleDateString('en-GB', {
-                                day: '2-digit',
-                                month: 'short',
-                                year: 'numeric',
-                              })
-                            : 'Active'}
-                        </span>
-                        <span className="text-[11px] text-slate-400 font-medium">
-                          {compPlan}
-                        </span>
-                      </div>
-                    </td>
+                          <button
+                            type="button"
+                            onClick={() => openWalletModal(company)}
+                            title={`Add Wallet Balance for ${company.name}`}
+                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 flex items-center justify-center text-slate-500 hover:text-emerald-700 transition-colors cursor-pointer shadow-2xs"
+                          >
+                            <Wallet size={14} />
+                          </button>
 
-                    {/* 6. Countdown (Dedicated Column) */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle text-center whitespace-nowrap">
-                      {compCountdown.hasExpiry ? (
-                        <span
-                          suppressHydrationWarning
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold border ${
-                            compCountdown.isExpired
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : compCountdown.isExpiringSoon
-                              ? 'bg-amber-50 text-amber-800 border-amber-300'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          }`}
-                        >
-                          {compCountdown.isExpired ? (
-                            <AlertCircle size={11} className="text-rose-500 shrink-0" />
+                          <Link
+                            href={`/services?company=${encodeURIComponent(company.id)}`}
+                            title="View Digital Service Cards"
+                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 flex items-center justify-center text-slate-500 hover:text-blue-700 transition-colors cursor-pointer shadow-2xs"
+                          >
+                            <BookOpen size={14} />
+                          </Link>
+
+                          {userCanEdit ? (
+                            <button
+                              type="button"
+                              onClick={() => openSettingsModal(company)}
+                              title="Company Details"
+                              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-2xs"
+                            >
+                              <Settings size={14} />
+                            </button>
                           ) : (
-                            <Clock size={11} className="text-emerald-500 shrink-0" />
+                            <button
+                              type="button"
+                              onClick={() => openSettingsModal(company)}
+                              title="View Company Information (Read Only)"
+                              className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shadow-2xs"
+                            >
+                              <Settings size={14} />
+                            </button>
                           )}
-                          <span suppressHydrationWarning>{compCountdown.label}</span>
-                        </span>
+
+                          {userCanDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCompany(company.id, company.name)}
+                              title="Delete Company"
+                              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shadow-2xs"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {filtered.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={isEmployeeRole ? 2 : 8}
+                      className="py-12 text-center text-slate-500 font-medium bg-slate-50/50"
+                    >
+                      {isRestrictedRole && accessibleCompanies.length === 0 ? (
+                        <div className="max-w-md mx-auto flex flex-col items-center gap-2">
+                          <ShieldAlert size={32} className="text-amber-500" />
+                          <div className="font-bold text-slate-800 text-sm">
+                            No Companies Assigned
+                          </div>
+                          <p className="text-xs text-slate-500 m-0">
+                            Your {isMasterAdminRole ? 'Master Admin' : 'employee'} profile ({currentUser?.name}) currently has no assigned companies. Please contact your Super Administrator to grant you access.
+                          </p>
+                        </div>
                       ) : (
-                        <span className="text-xs text-slate-400 font-medium">—</span>
+                        <div>No company found matching &quot;{searchTerm}&quot;.</div>
                       )}
                     </td>
-
-                    {/* 7. Auto Renewal (Dedicated Column) */}
-                    <td className="py-3 px-4 border-r border-slate-200 align-middle text-center whitespace-nowrap">
-                      <div className="inline-flex flex-col items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={Boolean(company.auto_renewal)}
-                          disabled={togglingAutoRenewal === company.id}
-                          onClick={() => handleToggleAutoRenewal(company)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
-                            company.auto_renewal
-                              ? 'bg-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.4)]'
-                              : 'bg-slate-300 dark:bg-slate-600'
-                          }`}
-                          title={
-                            company.auto_renewal
-                              ? 'Auto-renewal is ON: Automatically debits plan fee from wallet when subscription expires'
-                              : 'Auto-renewal is OFF: Click to enable automatic monthly wallet debit'
-                          }
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                              company.auto_renewal ? 'translate-x-4' : 'translate-x-0'
-                            }`}
-                          />
-                        </button>
-
-                        {company.auto_renewal ? (
-                          <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                              (company.wallet_balance ?? 0) >= 199
-                                ? 'text-emerald-700'
-                                : (company.wallet_balance ?? 0) > 0
-                                ? 'text-amber-700'
-                                : 'text-rose-600'
-                            }`}
-                            title={`Current Wallet: RM ${(company.wallet_balance ?? 0).toFixed(2)}`}
-                          >
-                            <span>Active</span>
-                            <span className="text-[10px] font-normal opacity-85">
-                              (RM {(company.wallet_balance ?? 0).toFixed(0)})
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-medium">Off</span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 8. Actions */}
-                    <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openPaymentModal(company)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 shadow-2xs hover:shadow transition-all inline-flex items-center gap-1.5 cursor-pointer border-0"
-                          title={`Record Payment for ${company.name}`}
-                        >
-                          <DollarSign size={13} />
-                          <span>Payment</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => openWalletModal(company)}
-                          title={`Add Wallet Balance for ${company.name}`}
-                          className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 flex items-center justify-center text-slate-500 hover:text-emerald-700 transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <Wallet size={14} />
-                        </button>
-
-                        <Link
-                          href={`/services?company=${encodeURIComponent(company.id)}`}
-                          title="View Digital Service Cards"
-                          className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 flex items-center justify-center text-slate-500 hover:text-blue-700 transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <BookOpen size={14} />
-                        </Link>
-
-                        {userCanEdit ? (
-                          <button
-                            type="button"
-                            onClick={() => openSettingsModal(company)}
-                            title="Company Details"
-                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <Settings size={14} />
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openSettingsModal(company)}
-                            title="View Company Information (Read Only)"
-                            className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <Settings size={14} />
-                          </button>
-                        )}
-
-                        {userCanDelete && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCompany(company.id, company.name)}
-                            title="Delete Company"
-                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
                   </tr>
-                );
-              })}
-
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="py-12 text-center text-slate-500 font-medium bg-slate-50/50"
-                  >
-                    {isRestrictedRole && accessibleCompanies.length === 0 ? (
-                      <div className="max-w-md mx-auto flex flex-col items-center gap-2">
-                        <ShieldAlert size={32} className="text-amber-500" />
-                        <div className="font-bold text-slate-800 text-sm">
-                          No Companies Assigned
-                        </div>
-                        <p className="text-xs text-slate-500 m-0">
-                          Your {isMasterAdminRole ? 'Master Admin' : 'employee'} profile ({currentUser?.name}) currently has no assigned companies. Please contact your Super Administrator to grant you access.
-                        </p>
-                      </div>
-                    ) : (
-                      <div>No company found matching &quot;{searchTerm}&quot;.</div>
-                    )}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -1511,8 +1627,8 @@ export default function CompaniesPage() {
         const customerPendingHref = isSuperAdmin
           ? '/superadmin/customers/pending-amount'
           : currentUser?.role === 'MasterAdmin'
-          ? '/masteradmin/customers/pending-amount'
-          : '/employee/customers/pending-amount';
+            ? '/masteradmin/customers/pending-amount'
+            : '/employee/customers/pending-amount';
 
         return (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1720,20 +1836,20 @@ export default function CompaniesPage() {
         data={
           payingCompany
             ? {
-                id: payingCompany.id,
-                companyName: payingCompany.name,
-                roc: payingCompany.roc,
-                email: payingCompany.email,
-                phone: payingCompany.phone,
-                address: payingCompany.address,
-                planPackage: payingCompany.subscription_plan_key || '',
-                walletBalance: Number(payingCompany.wallet_balance) || 0,
-                walletAccountNo: payingCompany.wallet_account_no || payingCompany.bankAccountNo,
-                amount:
-                  getCompanyDueInfo(payingCompany).totalDue > 0
-                    ? getCompanyDueInfo(payingCompany).totalDue
-                    : undefined,
-              }
+              id: payingCompany.id,
+              companyName: payingCompany.name,
+              roc: payingCompany.roc,
+              email: payingCompany.email,
+              phone: payingCompany.phone,
+              address: payingCompany.address,
+              planPackage: payingCompany.subscription_plan_key || '',
+              walletBalance: Number(payingCompany.wallet_balance) || 0,
+              walletAccountNo: payingCompany.wallet_account_no || payingCompany.bankAccountNo,
+              amount:
+                getCompanyDueInfo(payingCompany).totalDue > 0
+                  ? getCompanyDueInfo(payingCompany).totalDue
+                  : undefined,
+            }
             : null
         }
         isSubmitting={isSubmittingPayment}

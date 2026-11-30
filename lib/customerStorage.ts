@@ -23,6 +23,8 @@ export interface CustomerRecord {
   country?: string;
   passport_issue_date?: string;
   passport_expire_date?: string;
+  blood_group?: string;
+  medical_status?: 'Healthy' | 'Unhealthy' | string;
   leaving_address?: string;
   phone?: string;
   email: string;

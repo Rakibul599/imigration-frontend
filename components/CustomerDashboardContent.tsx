@@ -56,6 +56,7 @@ import {
   X,
 } from 'lucide-react';
 import { Company, resolveFileUrl } from '@/lib/companies';
+import { getCurrentUser, AuthUser } from '@/lib/auth';
 import {
   getStoredCompanies,
   fetchCompaniesFromBackend,
@@ -174,6 +175,11 @@ export default function CustomerDashboardContent({
     animTriggerKey,
   } = useCardAnimationSettings();
 
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return getCurrentUser();
+  });
+
   const [companies, setCompanies] = useState<Company[]>([]);
   const [sectors, setSectors] = useState<WorkingSector[]>([]);
   const [programs, setPrograms] = useState<ProgramRecord[]>([]);
@@ -249,6 +255,9 @@ export default function CustomerDashboardContent({
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setCurrentUser(getCurrentUser());
+    }
     const stored = getStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
     const sorted = [...stored].sort((a, b) => (a.order_num || 0) - (b.order_num || 0));
     const depositIdx = sorted.findIndex((c) => c.id === 'deposit_amount' || c.metric_type === 'deposit_wallet');
@@ -1374,8 +1383,65 @@ export default function CustomerDashboardContent({
   };
 
   const activeStatCards = useMemo(() => {
+    const custPerms = portalType === 'employee' ? currentUser?.module_permissions?.customers : undefined;
+    const assignedCards = portalType === 'employee' ? (
+      (currentUser as any)?.assigned_customer_cards ||
+      (currentUser as any)?.assigned_company_cards ||
+      currentUser?.module_permissions?.customers?.cards ||
+      currentUser?.module_permissions?.companies?.cards
+    ) : undefined;
+
+    const permKeyMap: Record<string, string> = {
+      total_customers: 'total_customers',
+      active_customers: 'active_customers',
+      inactive_customers: 'inactive_customers',
+      runaway_customers: 'runaway_customers',
+      blacklist_customers: 'blacklist_customers',
+      future_customers: 'future_customers',
+      target_amount: 'target_amount',
+      target_wallet: 'target_amount',
+      deposit_amount: 'deposit_amount',
+      deposit_wallet: 'deposit_amount',
+      pending_amount: 'pending_amount',
+      pending_wallet: 'pending_amount',
+      cost_amount: 'company_cost',
+      cost_wallet: 'company_cost',
+      refund_amount: 'refund_amount',
+      refund_wallet: 'refund_amount',
+    };
+
     const list = (cards && cards.length > 0 ? cards : DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS)
-      .filter((c) => c.visible !== false);
+      .filter((c) => {
+        if (c.visible === false) return false;
+        if (portalType === 'employee') {
+          const cardKey = (c.id || c.metric_type || '').toLowerCase().trim();
+
+          // 1. Check if allowed in assignedCards array
+          if (Array.isArray(assignedCards) && !assignedCards.includes('*')) {
+            const isAllowed = assignedCards.some((raw) => {
+              const clean = String(raw).toLowerCase().trim();
+              return (
+                clean === cardKey ||
+                clean === String(c.id).toLowerCase().trim() ||
+                (clean === 'company_cost' && (cardKey === 'cost_amount' || cardKey === 'cost_wallet')) ||
+                (clean === 'cost_amount' && (cardKey === 'company_cost' || cardKey === 'cost_wallet')) ||
+                (clean === 'target_amount' && (cardKey === 'target_wallet' || cardKey === 'target_amount')) ||
+                (clean === 'deposit_amount' && (cardKey === 'deposit_wallet' || cardKey === 'deposit_amount')) ||
+                (clean === 'refund_amount' && (cardKey === 'refund_wallet' || cardKey === 'refund_amount')) ||
+                (clean === 'pending_amount' && (cardKey === 'pending_wallet' || cardKey === 'pending_amount'))
+              );
+            });
+            if (!isAllowed) return false;
+          }
+
+          // 2. Check granular custPerms boolean flags if set to false
+          const pKey = permKeyMap[cardKey];
+          if (pKey && custPerms && custPerms[pKey] === false) {
+            return false;
+          }
+        }
+        return true;
+      });
 
     const canonicalOrder: Record<string, number> = {
       total_customers: 1,
@@ -1403,7 +1469,19 @@ export default function CustomerDashboardContent({
       const bOrder = canonicalOrder[bKey] ?? b.order_num ?? 99;
       return aOrder - bOrder;
     });
-  }, [cards]);
+  }, [cards, portalType, currentUser]);
+
+  if (portalType === 'employee' && currentUser && currentUser.module_permissions?.customers?.dashboard === false) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
+        <ShieldAlert size={48} className="mx-auto text-amber-500 mb-3" />
+        <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
+        <p className="text-xs text-slate-500 mt-2 mb-0">
+          You do not have permission to access the Foreign Customer Dashboard. Please contact your Super Administrator or Master Administrator to grant access.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-full min-w-0">
@@ -1576,45 +1654,47 @@ export default function CustomerDashboardContent({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* + Add Card Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setInitialShowAdd(true);
-                setIsCardModalOpen(true);
-              }}
-              title="Add a new custom or metric card to dashboard"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#22a34a] hover:bg-[#1b843c] text-white shadow-xs hover:shadow transition-all cursor-pointer border-0"
-            >
-              <Plus size={14} />
-              <span>Add Card</span>
-            </button>
+          {portalType !== 'employee' && (
+            <div className="flex items-center gap-2">
+              {/* + Add Card Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialShowAdd(true);
+                  setIsCardModalOpen(true);
+                }}
+                title="Add a new custom or metric card to dashboard"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#22a34a] hover:bg-[#1b843c] text-white shadow-xs hover:shadow transition-all cursor-pointer border-0"
+              >
+                <Plus size={14} />
+                <span>Add Card</span>
+              </button>
 
-            {/* Manage Cards & Priority Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setInitialShowAdd(false);
-                setIsCardModalOpen(true);
-              }}
-              title="Click to change card names, icons, and arrange priority"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all cursor-pointer border-0"
-            >
-              <SlidersHorizontal size={14} />
-              <span>Manage Cards &amp; Priority</span>
-            </button>
+              {/* Manage Cards & Priority Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialShowAdd(false);
+                  setIsCardModalOpen(true);
+                }}
+                title="Click to change card names, icons, and arrange priority"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all cursor-pointer border-0"
+              >
+                <SlidersHorizontal size={14} />
+                <span>Manage Cards &amp; Priority</span>
+              </button>
 
-            {/* Worker / Customer Panel Link Button */}
-            <Link
-              href={`${baseRoute}/panel`}
-              title="Go to Worker / Customer Financial Panel"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all cursor-pointer border-0 no-underline whitespace-nowrap"
-            >
-              <Wallet size={14} />
-              <span>Worker / Customer Panel</span>
-            </Link>
-          </div>
+              {/* Worker / Customer Panel Link Button */}
+              <Link
+                href={`${baseRoute}/panel`}
+                title="Go to Worker / Customer Financial Panel"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all cursor-pointer border-0 no-underline whitespace-nowrap"
+              >
+                <Wallet size={14} />
+                <span>Worker / Customer Panel</span>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* 12 Stat & Wallet Cards Grid (Matching Dashboard Card Design) */}
@@ -1716,17 +1796,20 @@ export default function CustomerDashboardContent({
       {/* ========================================================================= */}
       {/* 3. INTERACTIVE DATE-WISE ORDER & METRIC STATISTICS GRAPH */}
       {/* ========================================================================= */}
-      <CustomerOrderStatisticsChart
-        customers={customersFilteredForCards}
-        companies={companies}
-        statCards={activeStatCards}
-        initialCardKey="total_customers"
-      />
+      {portalType !== 'employee' && (
+        <CustomerOrderStatisticsChart
+          customers={customersFilteredForCards}
+          companies={companies}
+          statCards={activeStatCards}
+          initialCardKey="total_customers"
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* 4. FILTER AND SEARCH BAR FOR CUSTOMER REGISTRY TABLE */}
       {/* ========================================================================= */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3.5">
+      {portalType !== 'employee' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3.5">
         {/* Search Bar & Dropdown Filters (with Status Dropdown) */}
         <div className="flex flex-col 2xl:flex-row items-stretch 2xl:items-center justify-between gap-3">
           {/* Search Bar */}
@@ -2103,6 +2186,7 @@ export default function CustomerDashboardContent({
           </table>
         </div>
       </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmId && (
