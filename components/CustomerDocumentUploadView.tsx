@@ -357,22 +357,26 @@ export default function CustomerDocumentUploadView({
         service_name: d.service_name || undefined,
       }));
 
-      await updateCustomer(selectedCustomer.id, {
+      const updated = await updateCustomer(selectedCustomer.id, {
         documents: cleanedDocs,
       });
+
+      const updatedDocs = (updated && Array.isArray(updated.documents)) ? updated.documents : cleanedDocs;
 
       // Update local state in customer list
       setCustomers((prev) =>
         prev.map((c) =>
           String(c.id) === String(selectedCustomer.id)
-            ? { ...c, documents: cleanedDocs }
+            ? { ...c, documents: updatedDocs }
             : c
         )
       );
 
+      setDocuments(updatedDocs);
+
       showNotification(
         'success',
-        `Successfully saved ${cleanedDocs.length} documents for "${selectedCustomer.full_name}".`
+        `Successfully saved ${updatedDocs.length} documents for "${selectedCustomer.full_name}".`
       );
     } catch (err) {
       console.error('Failed to save documents:', err);
