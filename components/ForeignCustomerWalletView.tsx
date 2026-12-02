@@ -741,7 +741,7 @@ export default function ForeignCustomerWalletView({
                       </td>
                       <td className="py-3 px-4">
                         <div className="text-slate-800 font-semibold">{r.program_name || '—'}</div>
-                        <div className="text-[10px] text-indigo-600">{r.sector || '—'}</div>
+                        <div className="text-[10px] text-indigo-600">{r.working_sector || r.sector || '—'}</div>
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700">
                         RM {Number(r.deposit_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
