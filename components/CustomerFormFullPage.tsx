@@ -72,6 +72,7 @@ import {
   getStoredCustomerDeposits,
   fetchCustomerTargets,
   fetchCustomerDeposits,
+  fetchCustomerPendings,
   saveCustomerTarget,
   deleteCustomerTarget,
   getCustomerFinanceBalance,
@@ -897,11 +898,14 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
       username: canLogin ? loginUsername.trim() : undefined,
       password: canLogin ? loginPassword : undefined,
       assigned_service_cards: canLogin ? customerAssignedCards : undefined,
-      target_amount: liveFinancialCalculation.calculatedTotalTarget,
-      year_targets: yearTargets.map((row) => ({
-        year: Number(row.year),
-        target_amount: row.target_amount === '' ? 0 : Number(row.target_amount),
-      })),
+      // Only send targets when this user may manage them, otherwise the backend would create them anyway
+      target_amount: canManageTarget ? liveFinancialCalculation.calculatedTotalTarget : undefined,
+      year_targets: canManageTarget
+        ? yearTargets.map((row) => ({
+            year: Number(row.year),
+            target_amount: row.target_amount === '' ? 0 : Number(row.target_amount),
+          }))
+        : undefined,
     };
 
     try {
@@ -943,7 +947,14 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
         setFeedback({ type: 'success', message: 'Customer record updated successfully!' });
       } else {
         const created = await createCustomer(payload);
-        if (created && created.id && canManageTarget) {
+        // The backend (POST /api/customers) already creates the year target rows from
+        // `year_targets`. Saving them again here would duplicate (double) the target.
+        const savedToBackend =
+          !!created && created.id !== undefined && !isNaN(Number(created.id)) && !String(created.id).includes('_');
+        if (savedToBackend && canManageTarget) {
+          await fetchCustomerTargets().catch(() => []);
+          await fetchCustomerPendings().catch(() => []);
+        } else if (created && created.id && canManageTarget) {
           for (const row of yearTargets) {
             if (row.target_amount !== '' && Number(row.target_amount) > 0) {
               try {

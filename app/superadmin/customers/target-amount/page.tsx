@@ -309,6 +309,24 @@ export default function SuperAdminCustomerTargetAmountPage() {
       return;
     }
 
+    // A customer can have several (year-wise) target records. The form edits the customer's
+    // TOTAL target, so this record must only hold the part not covered by the other records.
+    const otherTargetsTotal = records
+      .filter(
+        (r) =>
+          String(r.customer_id) === String(selectedCustomerId) &&
+          (!editingId || String(r.id) !== String(editingId))
+      )
+      .reduce((sum, r) => sum + (Number(r.target_amount) || 0), 0);
+    const recordTargetAmount = Number(formAmount) - otherTargetsTotal;
+    if (recordTargetAmount < 0) {
+      showToast(
+        'info',
+        `Total target cannot be less than RM ${otherTargetsTotal.toLocaleString()} already set in other year targets. Adjust them from the customer profile.`
+      );
+      return;
+    }
+
     const sc = selectedCustomer as any;
     const targetCustomerName = sc.full_name || sc.customerName || '';
     const targetPassport = sc.passport_no || sc.passportNo || '';
@@ -317,13 +335,13 @@ export default function SuperAdminCustomerTargetAmountPage() {
 
     const newRecord: CustomerTargetAmountRecord = {
       id: editingId || `target_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      customer_id: selectedCustomer.id || selectedCustomerId,
+      customer_id: selectedCustomerId,
       customer_name: targetCustomerName,
       passport_no: targetPassport,
       nid_no: targetNid,
       company_id: targetComp,
       company_name: targetComp,
-      target_amount: Number(formAmount),
+      target_amount: recordTargetAmount,
       target_category: formCategory,
       target_date: formDate,
       quota_workers_count: 1,
@@ -346,7 +364,11 @@ export default function SuperAdminCustomerTargetAmountPage() {
   };
 
   const handleDelete = (id: string) => {
-    deleteCustomerTarget(id);
+    const rec = records.find((r) => String(r.id) === String(id));
+    const idsToDelete = rec
+      ? records.filter((r) => String(r.customer_id) === String(rec.customer_id)).map((r) => r.id)
+      : [id];
+    idsToDelete.forEach((rid) => deleteCustomerTarget(rid));
     setDeleteConfirmId(null);
     showToast('info', 'Customer target record removed successfully.');
   };
