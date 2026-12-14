@@ -115,6 +115,7 @@ export default function MasterAdminDashboard() {
   ], [permittedCompanies.length]);
 
   const isFreePlan =
+    currentUser?.subscription_is_free === true ||
     Boolean(
       currentUser?.subscription_package &&
       (currentUser.subscription_package.toLowerCase().includes('free') ||

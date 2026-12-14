@@ -27,6 +27,7 @@ import {
   ArrowLeft,
   TrendingUp,
   Receipt,
+  Download,
   Eye,
   Filter,
   Trash2,
@@ -59,6 +60,10 @@ import {
   getStoredCustomerTargets,
   getStoredCustomerDeposits,
   fetchCustomerDeposits,
+  fetchCustomerTargets,
+  fetchCustomerPendings,
+  fetchCustomerRefunds,
+  fetchCustomerCompanyCosts,
   getStoredCustomerPendings,
   getStoredCustomerRefunds,
   getStoredCompanyCosts,
@@ -108,7 +113,97 @@ export default function ForeignCustomerWalletView({
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   // Voucher / Receipt Preview Modal
-  const [previewReceipt, setPreviewReceipt] = useState<CustomerDepositAmountRecord | null>(null);
+  const [previewReceipt, setPreviewReceipt] = useState<
+    CustomerDepositAmountRecord | CustomerRefundAmountRecord | null
+  >(null);
+  const [downloadingSlipId, setDownloadingSlipId] = useState<string | number | null>(null);
+
+  type SlipRecord = CustomerDepositAmountRecord | CustomerRefundAmountRecord;
+
+  const isRefundSlip = (rec: SlipRecord): rec is CustomerRefundAmountRecord =>
+    (rec as CustomerRefundAmountRecord).refund_amount !== undefined &&
+    (rec as CustomerDepositAmountRecord).deposit_amount === undefined;
+
+  const getSlipAmount = (rec: SlipRecord) =>
+    Number(isRefundSlip(rec) ? rec.refund_amount : rec.deposit_amount) || 0;
+
+  const getSlipDate = (rec: SlipRecord) => (isRefundSlip(rec) ? rec.refund_date : rec.deposit_date) || '';
+
+  const isPdfSlip = (rec: SlipRecord) => {
+    const url = (rec.receipt_url || '').toLowerCase();
+    const name = (rec.receipt_filename || '').toLowerCase();
+    return url.startsWith('data:application/pdf') || url.split('?')[0].endsWith('.pdf') || name.endsWith('.pdf');
+  };
+
+  // Stored slips are served through this app's own /storage proxy, so downloads stay same-origin.
+  const getSlipHref = (rec: SlipRecord) => {
+    const url = rec.receipt_url || '';
+    if (url.startsWith('/storage/')) return url;
+    if (url.startsWith('storage/')) return `/${url}`;
+    return getFileUrl(url);
+  };
+
+  const getSlipFileName = (rec: SlipRecord, mimeType?: string) => {
+    if (rec.receipt_filename && /\.[a-z0-9]{2,5}$/i.test(rec.receipt_filename)) return rec.receipt_filename;
+    const urlExt = (rec.receipt_url || '').split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1];
+    const mimeExt = (mimeType || '').split('/')[1]?.replace('jpeg', 'jpg').replace(/\+.*$/, '');
+    const dataExt = (rec.receipt_url || '').match(/^data:[a-z]+\/([a-z0-9.+-]+);/i)?.[1]?.replace('jpeg', 'jpg');
+    const ext = urlExt || dataExt || mimeExt || 'jpg';
+    const who = String(rec.customer_name || 'customer').trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+    const kind = isRefundSlip(rec) ? 'refund' : 'deposit';
+    return `${kind}-slip-${who || 'customer'}-${rec.receipt_no || rec.id}.${ext}`;
+  };
+
+  const handleDownloadSlip = async (rec: SlipRecord) => {
+    if (!rec.receipt_url) return;
+    const href = getSlipHref(rec);
+    setDownloadingSlipId(rec.id);
+    try {
+      const res = await fetch(href);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = getSlipFileName(rec, blob.type);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      // Fall back to opening the file so the user can still save it manually.
+      window.open(href, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingSlipId(null);
+    }
+  };
+
+  const renderSlipButtons = (rec: SlipRecord) =>
+    rec.receipt_url ? (
+      <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setPreviewReceipt(rec)}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200 cursor-pointer whitespace-nowrap"
+          title="View slip"
+        >
+          <Eye size={12} />
+          <span>View</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDownloadSlip(rec)}
+          disabled={downloadingSlipId === rec.id}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-wait"
+          title="Download slip"
+        >
+          <Download size={12} />
+          <span>{downloadingSlipId === rec.id ? '...' : 'Download'}</span>
+        </button>
+      </div>
+    ) : (
+      <span className="text-[11px] text-slate-400">No Slip</span>
+    );
 
   // Double click timer ref
   const clickTimeoutRef = useRef<{ [key: string]: NodeJS.Timeout }>({});
@@ -151,9 +246,31 @@ export default function ForeignCustomerWalletView({
       })
       .catch(() => {});
 
+    // Load every finance dataset from the database (not just the browser cache), so the
+    // wallet cards never show stale or zero totals. Each fetch refreshes the local cache.
     fetchCustomerDeposits()
       .then((list) => {
-        if (Array.isArray(list) && list.length > 0) setDeposits(list);
+        if (Array.isArray(list)) setDeposits(list);
+      })
+      .catch(() => {});
+    fetchCustomerTargets()
+      .then((list) => {
+        if (Array.isArray(list)) setTargets(list);
+      })
+      .catch(() => {});
+    fetchCustomerPendings()
+      .then((list) => {
+        if (Array.isArray(list)) setPendings(list);
+      })
+      .catch(() => {});
+    fetchCustomerRefunds()
+      .then((list) => {
+        if (Array.isArray(list)) setRefunds(list);
+      })
+      .catch(() => {});
+    fetchCustomerCompanyCosts()
+      .then((list) => {
+        if (Array.isArray(list)) setCosts(list);
       })
       .catch(() => {});
 
@@ -201,7 +318,8 @@ export default function ForeignCustomerWalletView({
 
   const scopedCustomers = useMemo(() => {
     if (portalType === 'superadmin') return customers;
-    if (assignedCompanies.length === 0) return customers;
+    // No assigned companies means no access, never "everything".
+    if (assignedCompanies.length === 0) return [];
     if (assignedCompanies.includes('*')) return customers;
 
     return customers.filter((c) => {
@@ -287,16 +405,6 @@ export default function ForeignCustomerWalletView({
       targetRoute: `${baseRoute}/deposit-amount`,
     },
     {
-      key: 'pending',
-      title: 'Total pending amount',
-      value: totals.pending,
-      subText: `${filteredPendings.length} Outstanding Dues`,
-      icon: Clock,
-      colorGrad: 'from-[#78350f] via-[#b45309] to-[#d97706]',
-      borderRing: 'ring-amber-400 border-amber-400',
-      targetRoute: `${baseRoute}/pending-amount`,
-    },
-    {
       key: 'refund',
       title: 'Total refund amount',
       value: totals.refund,
@@ -305,6 +413,16 @@ export default function ForeignCustomerWalletView({
       colorGrad: 'from-[#4c1d95] via-[#6d28d9] to-[#7c3aed]',
       borderRing: 'ring-purple-400 border-purple-400',
       targetRoute: `${baseRoute}/refund-amount`,
+    },
+    {
+      key: 'pending',
+      title: 'Total pending amount',
+      value: totals.pending,
+      subText: `${filteredPendings.length} Outstanding Dues`,
+      icon: Clock,
+      colorGrad: 'from-[#78350f] via-[#b45309] to-[#d97706]',
+      borderRing: 'ring-amber-400 border-amber-400',
+      targetRoute: `${baseRoute}/pending-amount`,
     },
     {
       key: 'cost',
@@ -711,7 +829,7 @@ export default function ForeignCustomerWalletView({
                   <th className="py-3 px-4 min-w-[110px]">Deposit Date</th>
                   <th className="py-3 px-4 min-w-[150px]">Purpose (Document)</th>
                   <th className="py-3 px-4 min-w-[140px]">Bank / Method</th>
-                  <th className="py-3 px-4 min-w-[100px] text-center">Voucher Slip</th>
+                  <th className="py-3 px-4 min-w-[170px] text-center">Voucher Slip</th>
                   <th className="py-3 px-4 min-w-[120px] text-center">Status</th>
                   <th className="py-3 px-4 text-right min-w-[90px]">Actions</th>
                 </tr>
@@ -757,18 +875,7 @@ export default function ForeignCustomerWalletView({
                         <div className="text-[10px] text-slate-400">{r.payment_method}</div>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        {r.receipt_url ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewReceipt(r)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 cursor-pointer"
-                          >
-                            <Eye size={12} />
-                            <span>View Slip</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">No Slip</span>
-                        )}
+                        {renderSlipButtons(r)}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span
@@ -1022,13 +1129,14 @@ export default function ForeignCustomerWalletView({
                   <th className="py-3 px-4 min-w-[110px]">Refund Date</th>
                   <th className="py-3 px-4 min-w-[140px]">Payment Method</th>
                   <th className="py-3 px-4 min-w-[180px]">Refund Reason / Purpose</th>
+                  <th className="py-3 px-4 min-w-[170px] text-center">Refund Slip</th>
                   <th className="py-3 px-4 min-w-[110px] text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
                       No customer refund records found matching your filters.
                     </td>
                   </tr>
@@ -1060,6 +1168,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 text-slate-700">
                         {rf.purpose || 'Visa Rejection Refund'}
                       </td>
+                      <td className="py-3 px-4 text-center">{renderSlipButtons(rf)}</td>
                       <td className="py-3 px-4 text-center">
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-purple-50 text-purple-700 border-purple-200">
                           {rf.status || 'Approved'}
@@ -1077,9 +1186,9 @@ export default function ForeignCustomerWalletView({
       {/* 5. TOTAL COST AMOUNT TABLE */}
       {selectedCard === 'cost' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/50">
-            <div className="flex items-center gap-2">
-              <FileSpreadsheet size={16} className="text-pink-600" />
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileSpreadsheet size={16} className="text-pink-600 shrink-0" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
                 Operational &amp; Company Cost Records ({activeRecords.length})
               </h3>
@@ -1087,10 +1196,11 @@ export default function ForeignCustomerWalletView({
             <button
               type="button"
               onClick={() => router.push(`${baseRoute}/company-cost`)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-lg transition-colors cursor-pointer w-full sm:w-auto shrink-0"
+              title="Open Add Company Cost Page"
             >
-              <Eye size={13} />
-              <span>Full Cost Ledger Page</span>
+              <Plus size={13} />
+              <span>Add Cost</span>
             </button>
           </div>
 
@@ -1230,12 +1340,12 @@ export default function ForeignCustomerWalletView({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 w-full md:w-auto">
               {/* 1. Deposit Amount Button */}
               <button
                 type="button"
                 onClick={() => router.push(`${baseRoute}/deposit-amount`)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer border-0"
                 title="Open Record Deposit Amount Page"
               >
                 <Plus size={15} />
@@ -1246,28 +1356,39 @@ export default function ForeignCustomerWalletView({
               <button
                 type="button"
                 onClick={() => router.push(`${baseRoute}/refund-amount`)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer border-0"
                 title="Open Record Refund Amount Page"
               >
                 <RotateCcw size={15} />
                 <span>Refund Amount</span>
               </button>
 
-              {/* 3. Export to Excel */}
+              {/* 3. Add Cost Button */}
+              <button
+                type="button"
+                onClick={() => router.push(`${baseRoute}/company-cost`)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-pink-600 hover:bg-pink-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                title="Open Add Company Cost Page"
+              >
+                <Plus size={15} />
+                <span>Add Cost</span>
+              </button>
+
+              {/* 4. Export to Excel */}
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors cursor-pointer"
               >
                 <FileSpreadsheet size={14} className="text-emerald-600" />
                 <span>Export</span>
               </button>
 
-              {/* 4. Refresh Data */}
+              {/* 5. Refresh Data */}
               <button
                 type="button"
                 onClick={refreshData}
-                className="p-2 border border-slate-300 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs cursor-pointer bg-white"
+                className="inline-flex items-center justify-center p-2 border border-slate-300 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs cursor-pointer bg-white"
                 title="Refresh All Records"
               >
                 <RefreshCw size={14} />
@@ -1277,9 +1398,9 @@ export default function ForeignCustomerWalletView({
 
           {/* 5 VIRTUAL PASS CARDS (Employee Panel Wallet Style, 3 per row on Desktop) */}
           <div>
-            <div className="flex items-center justify-between mb-3 px-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-3 px-1">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-700 m-0">
                   Foreign Customer Wallet Passes (Click to filter list &bull; Double click to expand)
                 </h2>
@@ -1290,7 +1411,7 @@ export default function ForeignCustomerWalletView({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
               {cardConfigs.map((c) => {
                 const Icon = c.icon;
                 const isSelected = selectedCard === c.key;
@@ -1502,15 +1623,17 @@ export default function ForeignCustomerWalletView({
               <X size={18} />
             </button>
 
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3 mb-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3 mb-4 pr-6">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
                 <Receipt size={20} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 m-0">Payment Voucher Slip</h3>
+                <h3 className="text-base font-bold text-slate-900 m-0">
+                  {isRefundSlip(previewReceipt) ? 'Refund Slip' : 'Payment Voucher Slip'}
+                </h3>
                 <p className="text-xs text-slate-500 m-0">
                   Receipt for {previewReceipt.customer_name} &bull; RM{' '}
-                  {Number(previewReceipt.deposit_amount).toLocaleString()}
+                  {getSlipAmount(previewReceipt).toLocaleString()}
                 </p>
               </div>
             </div>
@@ -1518,21 +1641,22 @@ export default function ForeignCustomerWalletView({
             <div className="space-y-4">
               {previewReceipt.receipt_url && (
                 <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 max-h-80 flex items-center justify-center p-2">
-                  {previewReceipt.receipt_url.startsWith('data:application/pdf') ? (
+                  {isPdfSlip(previewReceipt) ? (
                     <div className="text-center p-6 text-xs text-slate-500">
                       <FileCheck size={40} className="mx-auto text-emerald-600 mb-2" />
-                      <div>PDF Document: {previewReceipt.receipt_filename || 'Receipt.pdf'}</div>
+                      <div className="break-all">PDF Document: {previewReceipt.receipt_filename || 'Receipt.pdf'}</div>
                       <a
-                        href={previewReceipt.receipt_url}
-                        download={previewReceipt.receipt_filename || 'receipt.pdf'}
+                        href={getSlipHref(previewReceipt)}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="inline-block mt-3 text-blue-600 font-bold hover:underline"
                       >
-                        Download PDF Slip
+                        Open PDF
                       </a>
                     </div>
                   ) : (
                     <img
-                      src={getFileUrl(previewReceipt.receipt_url)}
+                      src={getSlipHref(previewReceipt)}
                       alt="Bank Slip"
                       className="max-h-72 w-auto object-contain mx-auto rounded-lg"
                     />
@@ -1554,19 +1678,19 @@ export default function ForeignCustomerWalletView({
                   <span className="font-semibold text-slate-800">{previewReceipt.company_name || '—'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Deposit Amount:</span>
-                  <span className="font-mono font-bold text-emerald-700">
-                    RM {Number(previewReceipt.deposit_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  <span className="text-slate-500">{isRefundSlip(previewReceipt) ? 'Refund' : 'Deposit'} Amount:</span>
+                  <span className={`font-mono font-bold ${isRefundSlip(previewReceipt) ? 'text-purple-700' : 'text-emerald-700'}`}>
+                    RM {getSlipAmount(previewReceipt).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Deposit Date:</span>
-                  <span className="font-mono text-slate-700">{previewReceipt.deposit_date}</span>
+                  <span className="text-slate-500">{isRefundSlip(previewReceipt) ? 'Refund' : 'Deposit'} Date:</span>
+                  <span className="font-mono text-slate-700">{getSlipDate(previewReceipt) || '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Bank &amp; Method:</span>
                   <span className="text-slate-800 font-medium">
-                    {previewReceipt.bank_name || '—'} ({previewReceipt.payment_method})
+                    {previewReceipt.bank_name || '—'} ({previewReceipt.payment_method || '—'})
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -1580,7 +1704,18 @@ export default function ForeignCustomerWalletView({
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {previewReceipt.receipt_url && (
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSlip(previewReceipt)}
+                  disabled={downloadingSlipId === previewReceipt.id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer border-0 disabled:opacity-60 disabled:cursor-wait"
+                >
+                  <Download size={13} />
+                  <span>{downloadingSlipId === previewReceipt.id ? 'Downloading...' : 'Download Slip'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => window.print()}

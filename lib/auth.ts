@@ -96,6 +96,7 @@ export interface AuthUser {
   trial_ends_at?: string;
   subscription_package?: string;
   subscription_ends_at?: string;
+  subscription_is_free?: boolean;
 }
 
 const STORAGE_KEY = 'portal_current_user';
@@ -465,6 +466,11 @@ export async function authenticateMasterAdmin(
       assigned_companies: Array.isArray(data.user.assigned_companies)
         ? data.user.assigned_companies
         : (userRole === 'SUPER_ADMIN' ? ['*'] : []),
+      trial_status: data.user.trial_status,
+      trial_ends_at: data.user.trial_ends_at ?? undefined,
+      subscription_package: data.user.subscription_package ?? undefined,
+      subscription_ends_at: data.user.subscription_ends_at ?? undefined,
+      subscription_is_free: Boolean(data.user.subscription_is_free),
       permissions: {
         can_create: userRole === 'SUPER_ADMIN',
         can_edit: true,
@@ -752,6 +758,11 @@ export async function authenticateEmployee(
       master_admin_id: data.user.master_admin_id ?? null,
       master_admin_name: data.user.master_admin_name ?? null,
       module_permissions: data.user.module_permissions ?? undefined,
+      trial_status: data.user.trial_status,
+      trial_ends_at: data.user.trial_ends_at ?? undefined,
+      subscription_package: data.user.subscription_package ?? undefined,
+      subscription_ends_at: data.user.subscription_ends_at ?? undefined,
+      subscription_is_free: data.user.subscription_is_free === undefined ? undefined : Boolean(data.user.subscription_is_free),
     };
 
     if (authUser.role === 'MasterAdmin') {

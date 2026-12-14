@@ -245,6 +245,7 @@ export default function MasterAdminSubscriptionPlansPage() {
     const status = activeCompany.subscription_status || 'active';
 
     const isCompanyFree =
+      activeCompany.subscription_is_free === true ||
       Boolean(
         activeCompany.subscription_plan_key &&
         (activeCompany.subscription_plan_key.toLowerCase().includes('free') ||
@@ -330,6 +331,7 @@ export default function MasterAdminSubscriptionPlansPage() {
     const status = comp.subscription_status || 'active';
 
     const isCompanyFree =
+      comp.subscription_is_free === true ||
       Boolean(
         comp.subscription_plan_key &&
         (comp.subscription_plan_key.toLowerCase().includes('free') ||

@@ -103,6 +103,8 @@ export type Company = {
   sectors?: string[];
   program_id?: string;
   program_name?: string;
+  program_ids?: string[]; // All assigned programs (multi-select); program_id holds the first
+  program_names?: string[];
   description: string;
   logo: string;
   tag?: string;
@@ -142,6 +144,7 @@ export type Company = {
   subscription_plan_key?: string | null;
   subscription_plan_price?: number | null;
   subscription_plan_name?: string | null;
+  subscription_is_free?: boolean; // Resolved by backend from the plan's is_free_plan / price
   subscription_starts_at?: string | null;
   subscription_expires_at?: string | null;
   subscription_status?: string | null;

@@ -782,6 +782,8 @@ export default function CompaniesPage() {
   const isPrimaryTrial = primaryCompany?.subscription_status === 'trial_active' || currentUser?.trial_status === 'trial_active';
   const primaryRawPlanKey = primaryCompany?.subscription_plan_key || currentUser?.subscription_package || '';
   const isPrimaryFree =
+    primaryCompany?.subscription_is_free === true ||
+    (!primaryCompany && currentUser?.subscription_is_free === true) ||
     primaryRawPlanKey.toLowerCase().includes('free') ||
     primaryCompany?.subscription_status === 'free_active';
   const primaryExpiry = isPrimaryFree
@@ -1189,6 +1191,7 @@ export default function CompaniesPage() {
                   const compIsTrial = company.subscription_status === 'trial_active';
                   const compRawPlanKey = company.subscription_plan_key || currentUser?.subscription_package || '';
                   const compIsFree =
+                    company.subscription_is_free === true ||
                     compRawPlanKey.toLowerCase().includes('free') ||
                     company.subscription_status === 'free_active';
                   const compExpiry = compIsFree
