@@ -465,6 +465,16 @@ export default function MasterAdminLayout({
                 icon: Wallet,
               },
               {
+                name: 'Customer Deposit',
+                href: '/masteradmin/customers/deposit-amount',
+                icon: DollarSign,
+              },
+              {
+                name: 'Customer Refund',
+                href: '/masteradmin/customers/refund-amount',
+                icon: RotateCcw,
+              },
+              {
                 name: 'Documents Upload',
                 href: '/masteradmin/customers/documents',
                 icon: Upload,
@@ -842,6 +852,8 @@ export default function MasterAdminLayout({
                                                 ? pathname.startsWith('/masteradmin/customers/documents')
                                                 : child.href === '/masteradmin/customers/wallet'
                                                   ? pathname.startsWith('/masteradmin/customers/wallet')
+                                                : child.href === '/masteradmin/customers/dashboard'
+                                                  ? pathname === '/masteradmin/customers/dashboard' || pathname.startsWith('/masteradmin/customers/all')
                                                 : child.href === '/masteradmin/customers'
                                                 ? pathname === '/masteradmin/customers' ||
                                                 pathname.startsWith('/masteradmin/customers/edit') || pathname.startsWith('/masteradmin/customers/view')

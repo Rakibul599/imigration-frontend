@@ -3,6 +3,8 @@
 import React from 'react';
 import {
   Building2,
+  HeartCrack,
+  HeartPulse,
   Users,
   UserCheck,
   ShieldCheck,
@@ -79,6 +81,8 @@ export function DynamicCardIcon({
     case 'Sparkles': return <Sparkles {...props} />;
     case 'Receipt': return <Receipt {...props} />;
     case 'UserX': return <UserX {...props} />;
+    case 'HeartPulse': return <HeartPulse {...props} />;
+    case 'HeartCrack': return <HeartCrack {...props} />;
     case 'ArrowUpRight': return <ArrowUpRight {...props} />;
     case 'ArrowDownRight': return <ArrowDownRight {...props} />;
     case 'BookOpen': return <BookOpen {...props} />;

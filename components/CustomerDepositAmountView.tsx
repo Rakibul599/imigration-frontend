@@ -584,6 +584,37 @@ export default function CustomerDepositAmountView({
     );
   }
 
+  /** Customer picker, shown at the top of the deposit form (or in the header when the form is hidden). */
+  const renderCustomerSelect = () => (
+    <div>
+      <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
+        <Users size={14} className="text-emerald-600" />
+        <span>Select Customer <span className="text-red-500">*</span></span>
+      </label>
+      <Select2Search
+        options={customerOptions}
+        value={selectedCustomerId}
+        onChange={(val) => {
+          setSelectedCustomerId(val);
+          lastAutoFilledCustomerRef.current = '';
+          const cust = scopedCustomers.find((c) => String(c.id) === String(val)) || null;
+          if (cust) {
+            setFormProgram(resolveCustomerProgramName(cust));
+            setFormSector(cust.working_sector || '');
+            setFormReceiptNo(resolveCustomerAgentName(cust));
+            setFormDepositedBy(cust.full_name);
+          } else {
+            setFormProgram('');
+            setFormSector('');
+            setFormReceiptNo('');
+            setFormDepositedBy('');
+          }
+        }}
+        placeholder=""
+      />
+    </div>
+  );
+
   return (
     <div className="space-y-6 max-w-full min-w-0">
       {/* Toast Notification */}
@@ -615,35 +646,9 @@ export default function CustomerDepositAmountView({
       {/* 1. TOP CUSTOMER SELECTION & COMPANY/CUSTOMER IDENTITY BAR */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="w-full md:w-96">
-            <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
-              <Users size={14} className="text-emerald-600" />
-              <span>Select Customer <span className="text-red-500">*</span></span>
-            </label>
-            <Select2Search
-              options={customerOptions}
-              value={selectedCustomerId}
-              onChange={(val) => {
-                setSelectedCustomerId(val);
-                lastAutoFilledCustomerRef.current = '';
-                const cust = scopedCustomers.find((c) => String(c.id) === String(val)) || null;
-                if (cust) {
-                  setFormProgram(resolveCustomerProgramName(cust));
-                  setFormSector(cust.working_sector || '');
-                  setFormReceiptNo(resolveCustomerAgentName(cust));
-                  setFormDepositedBy(cust.full_name);
-                } else {
-                  setFormProgram('');
-                  setFormSector('');
-                  setFormReceiptNo('');
-                  setFormDepositedBy('');
-                }
-              }}
-              placeholder=""
-            />
-          </div>
+          {!(canCreate || editingId) && <div className="w-full md:w-96">{renderCustomerSelect()}</div>}
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap md:ml-auto">
             <Link
               href={
                 selectedCustomerId
@@ -874,6 +879,11 @@ export default function CustomerDepositAmountView({
                 Cancel Edit
               </button>
             )}
+          </div>
+
+          {/* Customer selection sits directly above the deposit form fields */}
+          <div className="mb-5 p-4 bg-emerald-50/40 border border-emerald-100 rounded-xl">
+            <div className="w-full md:max-w-md">{renderCustomerSelect()}</div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">

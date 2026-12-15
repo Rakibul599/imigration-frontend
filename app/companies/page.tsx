@@ -430,6 +430,12 @@ export default function CompaniesPage() {
       return;
     }
 
+    if (isCompanyOnFreePlan(company)) {
+      setActionFeedback({ type: 'info', message: 'Auto-renewal is not available on the Free Plan.' });
+      setTimeout(() => setActionFeedback(null), 4000);
+      return;
+    }
+
     const compId = company.id;
     setTogglingAutoRenewal(compId);
 
@@ -524,7 +530,20 @@ export default function CompaniesPage() {
     };
   };
 
+  // Free-plan companies have nothing to pay and no wallet: payment & wallet actions are disabled for them.
+  const isCompanyOnFreePlan = (company: Company) => {
+    const planKey = (company.subscription_plan_key || currentUser?.subscription_package || '').toLowerCase();
+    return (
+      company.subscription_is_free === true ||
+      planKey.includes('free') ||
+      company.subscription_status === 'free_active'
+    );
+  };
+
+  const FREE_PLAN_DISABLED_TITLE = 'Not available on the Free Plan';
+
   const openPaymentModal = (company: Company) => {
+    if (isCompanyOnFreePlan(company)) return;
     setPayingCompany(company);
   };
 
@@ -702,6 +721,7 @@ export default function CompaniesPage() {
   };
 
   const openWalletModal = (company: Company) => {
+    if (isCompanyOnFreePlan(company)) return;
     setWalletTargetCompany(company);
   };
 
@@ -1190,10 +1210,7 @@ export default function CompaniesPage() {
 
                   const compIsTrial = company.subscription_status === 'trial_active';
                   const compRawPlanKey = company.subscription_plan_key || currentUser?.subscription_package || '';
-                  const compIsFree =
-                    company.subscription_is_free === true ||
-                    compRawPlanKey.toLowerCase().includes('free') ||
-                    company.subscription_status === 'free_active';
+                  const compIsFree = isCompanyOnFreePlan(company);
                   const compExpiry = compIsFree
                     ? null
                     : (company.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at);
@@ -1259,8 +1276,9 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => openWalletModal(company)}
-                            title={`Add Balance for ${company.name}`}
-                            className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                            disabled={compIsFree}
+                            title={compIsFree ? FREE_PLAN_DISABLED_TITLE : `Add Balance for ${company.name}`}
+                            className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             + Top Up
                           </button>
@@ -1289,8 +1307,9 @@ export default function CompaniesPage() {
                             <button
                               type="button"
                               onClick={() => openPaymentModal(company)}
-                              title={`Pay Due RM ${dueInfo.totalDue.toFixed(2)}`}
-                              className="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                              disabled={compIsFree}
+                              title={compIsFree ? FREE_PLAN_DISABLED_TITLE : `Pay Due RM ${dueInfo.totalDue.toFixed(2)}`}
+                              className="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               Pay Due
                             </button>
@@ -1352,27 +1371,33 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             role="switch"
-                            aria-checked={Boolean(company.auto_renewal)}
-                            disabled={togglingAutoRenewal === company.id}
+                            aria-checked={Boolean(company.auto_renewal) && !compIsFree}
+                            disabled={togglingAutoRenewal === company.id || compIsFree}
                             onClick={() => handleToggleAutoRenewal(company)}
-                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${company.auto_renewal
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed ${company.auto_renewal && !compIsFree
                               ? 'bg-emerald-600 shadow-[0_0_8px_rgba(16,185,129,0.4)]'
                               : 'bg-slate-300 dark:bg-slate-600'
                               }`}
                             title={
-                              company.auto_renewal
+                              compIsFree
+                                ? 'Auto-renewal is not available on the Free Plan'
+                                : company.auto_renewal
                                 ? 'Auto-renewal is ON: Automatically debits plan fee from wallet when subscription expires'
                                 : 'Auto-renewal is OFF: Click to enable automatic monthly wallet debit'
                             }
                           >
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${company.auto_renewal ? 'translate-x-4' : 'translate-x-0'
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${company.auto_renewal && !compIsFree ? 'translate-x-4' : 'translate-x-0'
                                 }`}
                             />
                           </button>
 
-                          {company.auto_renewal ? (
+                          {compIsFree ? (
+                            <span className="text-[11px] text-slate-400 font-medium" title="Free Plan never expires">
+                              N/A (Free)
+                            </span>
+                          ) : company.auto_renewal ? (
                             <span
                               className={`inline-flex items-center gap-1 text-[11px] font-bold ${(company.wallet_balance ?? 0) >= 199
                                 ? 'text-emerald-700'
@@ -1399,8 +1424,13 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => openPaymentModal(company)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 shadow-2xs hover:shadow transition-all inline-flex items-center gap-1.5 cursor-pointer border-0"
-                            title={`Record Payment for ${company.name}`}
+                            disabled={compIsFree}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-2xs transition-all inline-flex items-center gap-1.5 border-0 ${
+                              compIsFree
+                                ? 'bg-slate-400 opacity-60 cursor-not-allowed'
+                                : 'bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 hover:shadow cursor-pointer'
+                            }`}
+                            title={compIsFree ? FREE_PLAN_DISABLED_TITLE : `Record Payment for ${company.name}`}
                           >
                             <DollarSign size={13} />
                             <span>Payment</span>
@@ -1409,8 +1439,9 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => openWalletModal(company)}
-                            title={`Add Wallet Balance for ${company.name}`}
-                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 flex items-center justify-center text-slate-500 hover:text-emerald-700 transition-colors cursor-pointer shadow-2xs"
+                            disabled={compIsFree}
+                            title={compIsFree ? FREE_PLAN_DISABLED_TITLE : `Add Wallet Balance for ${company.name}`}
+                            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 flex items-center justify-center text-slate-500 hover:text-emerald-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <Wallet size={14} />
                           </button>
@@ -1804,7 +1835,7 @@ export default function CompaniesPage() {
               {/* Footer */}
               <div className="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between">
                 <div>
-                  {dueInfo.totalDue > 0 && (
+                  {dueInfo.totalDue > 0 && !isCompanyOnFreePlan(viewingDueCompany) && (
                     <button
                       type="button"
                       onClick={() => {

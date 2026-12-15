@@ -55,8 +55,9 @@ import {
   getFileUrl,
 } from '@/lib/customerStorage';
 import { Company } from '@/lib/companies';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 
-export type CustomerStatusType = 'active' | 'inactive' | 'runaway' | 'blacklist';
+export type CustomerStatusType = 'all' | 'active' | 'inactive' | 'runaway' | 'blacklist';
 
 interface CustomerStatusListingProps {
   status: CustomerStatusType;
@@ -77,6 +78,16 @@ const STATUS_METADATA: Record<
     accentColor: string;
   }
 > = {
+  all: {
+    title: 'All Customers Registry',
+    badge: 'Complete Foreign Worker Directory',
+    subtitle: 'Every registered foreign worker across all statuses, programs, sectors and employer companies.',
+    headerGradient: 'from-[#0b2f6b] via-[#0b4da2] to-[#1d6fd8]',
+    badgeBg: 'bg-sky-400/20',
+    badgeColor: 'text-sky-200 border-sky-300/30',
+    icon: Users,
+    accentColor: 'text-[#0b4da2]',
+  },
   active: {
     title: 'Active Customers Registry',
     badge: 'Authorized & Active Worker Permits',
@@ -136,6 +147,36 @@ export default function CustomerStatusListing({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState('ALL');
   const [selectedSector, setSelectedSector] = useState('ALL');
+  const [selectedProgramId, setSelectedProgramId] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [programs, setPrograms] = useState<ProgramRecord[]>([]);
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
+  const [selectedMedicalFilter, setSelectedMedicalFilter] = useState('ALL');
+  const isAllCustomersView = status === 'all';
+
+  // Pre-fill filters passed from the dashboard (e.g. ?company=..&program=..&sector=..&year=..)
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const company = params.get('company');
+    const program = params.get('program');
+    const sector = params.get('sector');
+    const year = params.get('year');
+    const customerStatus = params.get('status');
+    const medical = params.get('medical');
+    if (company) setSelectedCompanyId(company);
+    if (program) setSelectedProgramId(program);
+    if (sector) setSelectedSector(sector);
+    if (year && /^\d{4}$/.test(year)) {
+      setDateFrom(`${year}-01-01`);
+      setDateTo(`${year}-12-31`);
+    }
+    if (customerStatus) setSelectedStatusFilter(customerStatus);
+    if (medical === 'Healthy' || medical === 'Unhealthy') setSelectedMedicalFilter(medical);
+  }, []);
 
   // Live 1-second countdown ticker
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
@@ -189,14 +230,16 @@ export default function CustomerStatusListing({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [comps, secList, custList] = await Promise.all([
+      const [comps, secList, custList, progList] = await Promise.all([
         fetchCompaniesFromBackend().catch(() => getStoredCompanies()),
         fetchWorkingSectors(),
         fetchCustomers(),
+        fetchPrograms().catch(() => getStoredPrograms()),
       ]);
       setCompanies(comps);
       setSectors(secList);
       setAllCustomers(custList);
+      setPrograms(progList);
     } catch (err) {
       console.error(`Failed to load ${status} customers:`, err);
     } finally {
@@ -424,8 +467,25 @@ export default function CustomerStatusListing({
     }
   };
 
+  /** Registration date of a customer as YYYY-MM-DD (local time), used by the date filter. */
+  const getCustomerDateKey = (cust: CustomerRecord): string => {
+    if (!cust.created_at) {
+      return '';
+    }
+    const parsed = new Date(cust.created_at);
+    if (Number.isNaN(parsed.getTime())) {
+      return cust.created_at.slice(0, 10);
+    }
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${parsed.getFullYear()}-${month}-${day}`;
+  };
+
   // Filter for this specific status
   const statusCustomers = useMemo(() => {
+    if (status === 'all') {
+      return allCustomers;
+    }
     return allCustomers.filter((c) => c.status === status);
   }, [allCustomers, status]);
 
@@ -449,11 +509,46 @@ export default function CustomerStatusListing({
 
       const matchSector =
         selectedSector === 'ALL' ||
-        (cust.working_sector && cust.working_sector === selectedSector);
+        (cust.working_sector && cust.working_sector.toLowerCase() === selectedSector.toLowerCase());
 
-      return matchSearch && matchCompany && matchSector;
+      const matchStatus =
+        !isAllCustomersView || selectedStatusFilter === 'ALL' || cust.status === selectedStatusFilter;
+
+      const isUnhealthy = String(cust.medical_status || '').toLowerCase() === 'unhealthy';
+      const matchMedical =
+        selectedMedicalFilter === 'ALL' || (selectedMedicalFilter === 'Unhealthy' ? isUnhealthy : !isUnhealthy);
+
+      const matchProgram =
+        selectedProgramId === 'ALL' || String(cust.program_id ?? '') === String(selectedProgramId);
+
+      const registeredOn = getCustomerDateKey(cust);
+      const matchDateFrom = !dateFrom || (registeredOn !== '' && registeredOn >= dateFrom);
+      const matchDateTo = !dateTo || (registeredOn !== '' && registeredOn <= dateTo);
+
+      return matchSearch && matchStatus && matchMedical && matchCompany && matchSector && matchProgram && matchDateFrom && matchDateTo;
     });
-  }, [statusCustomers, searchQuery, selectedCompanyId, selectedSector]);
+  }, [statusCustomers, searchQuery, selectedCompanyId, selectedSector, selectedProgramId, dateFrom, dateTo, isAllCustomersView, selectedStatusFilter, selectedMedicalFilter]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery) ||
+    selectedCompanyId !== 'ALL' ||
+    selectedSector !== 'ALL' ||
+    selectedProgramId !== 'ALL' ||
+    (isAllCustomersView && selectedStatusFilter !== 'ALL') ||
+    selectedMedicalFilter !== 'ALL' ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedCompanyId('ALL');
+    setSelectedSector('ALL');
+    setSelectedProgramId('ALL');
+    setSelectedStatusFilter('ALL');
+    setSelectedMedicalFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
+  };
 
   const getCustomerExportRow = (cust: CustomerRecord, idx: number) => {
     const compMatch = companies.find(
@@ -880,10 +975,14 @@ export default function CustomerStatusListing({
   };
 
   // Statistics
-  const totalInStatus = statusCustomers.length;
-  const involvedCompanies = new Set(statusCustomers.map((c) => c.company_id).filter(Boolean)).size;
-  const involvedSectors = new Set(statusCustomers.map((c) => c.working_sector).filter(Boolean)).size;
-  const passportCount = statusCustomers.filter((c) => Boolean(c.passport_no || c.passport_file)).length;
+  // Statistics follow every filter (program, company, sector, date and search)
+  const statusLabel = status === 'blacklist' ? 'Black List' : status.charAt(0).toUpperCase() + status.slice(1);
+  const totalInStatus = filteredCustomers.length;
+  const involvedCompanies = new Set(filteredCustomers.map((c) => c.company_id).filter(Boolean)).size;
+  const involvedPrograms = new Set(
+    filteredCustomers.map((c) => (c.program_id ? String(c.program_id) : c.program_name || '')).filter(Boolean)
+  ).size;
+  const involvedSectors = new Set(filteredCustomers.map((c) => c.working_sector).filter(Boolean)).size;
 
   return (
     <div className="space-y-6 max-w-full min-w-0">
@@ -957,11 +1056,11 @@ export default function CustomerStatusListing({
       </div>
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-              Total in this Status
+            <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wide">
+              {isAllCustomersView ? 'Total Customers' : `Total ${statusLabel} Customers`}
             </span>
             <div className={`w-8 h-8 rounded-lg bg-slate-100 ${meta.accentColor} flex items-center justify-center shrink-0`}>
               <StatusIcon size={16} />
@@ -972,15 +1071,15 @@ export default function CustomerStatusListing({
               {totalInStatus}
             </div>
             <div className="text-[11px] text-slate-400 mt-1 capitalize">
-              {status} foreign workers
+              {isAllCustomersView ? 'registered foreign workers' : `${status} foreign workers`}
             </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-              Employer Companies
+            <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wide">
+              Total Companies
             </span>
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0">
               <Building2 size={16} />
@@ -992,10 +1091,25 @@ export default function CustomerStatusListing({
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-              Working Sectors
+            <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wide">
+              Total Program
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Layers size={16} />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-black text-slate-900 tracking-tight">{involvedPrograms}</div>
+            <div className="text-[11px] text-slate-400 mt-1">Programs enrolled</div>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wide">
+              Total Sector
             </span>
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
               <Briefcase size={16} />
@@ -1003,22 +1117,7 @@ export default function CustomerStatusListing({
           </div>
           <div>
             <div className="text-2xl font-black text-slate-900 tracking-tight">{involvedSectors}</div>
-            <div className="text-[11px] text-slate-400 mt-1">Economic industries</div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-              Passports On Record
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div>
-            <div className="text-2xl font-black text-teal-600 tracking-tight">{passportCount}</div>
-            <div className="text-[11px] text-slate-400 mt-1">Biometrics attached</div>
+            <div className="text-[11px] text-slate-400 mt-1">Working sectors</div>
           </div>
         </div>
       </div>
@@ -1027,8 +1126,12 @@ export default function CustomerStatusListing({
       <div className="bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-2 min-w-max">
           <Link
-            href={`${baseRoute}/dashboard`}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200 no-underline transition-all"
+            href={`${baseRoute}/all`}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border no-underline transition-all ${
+              isAllCustomersView
+                ? 'bg-[#0b4da2] text-white border-[#0b4da2] shadow-xs'
+                : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200'
+            }`}
           >
             All Customers ({allCustomers.length})
           </Link>
@@ -1094,9 +1197,9 @@ export default function CustomerStatusListing({
       {/* Main Customers Table Card */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
         {/* Controls Bar */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-5">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 mb-3">
           {/* Search Bar */}
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 w-full xl:max-w-md">
             <Search
               size={15}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -1105,7 +1208,7 @@ export default function CustomerStatusListing({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${status} workers by name, passport, NID, phone...`}
+              placeholder={`Search ${isAllCustomersView ? '' : `${status} `}workers by name, passport, NID, phone...`}
               className="w-full pl-9 pr-4 py-2 bg-slate-50/70 border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white transition-all font-medium"
             />
             {searchQuery && (
@@ -1120,12 +1223,39 @@ export default function CustomerStatusListing({
           </div>
 
           {/* Filter Dropdowns */}
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center gap-2 md:flex-wrap xl:flex-nowrap shrink-0">
+            {/* Status Filter (All Customers view only) */}
+            {isAllCustomersView && (
+              <select
+                value={selectedStatusFilter}
+                onChange={(e) => setSelectedStatusFilter(e.target.value)}
+                className="w-full md:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="runaway">Runaway</option>
+                <option value="blacklist">Black List</option>
+                <option value="pending">Pending</option>
+              </select>
+            )}
+
+            {/* Medical Status Filter */}
+            <select
+              value={selectedMedicalFilter}
+              onChange={(e) => setSelectedMedicalFilter(e.target.value)}
+              className="w-full md:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+            >
+              <option value="ALL">All Health</option>
+              <option value="Healthy">Healthy</option>
+              <option value="Unhealthy">Unhealthy</option>
+            </select>
+
             {/* Company Filter */}
             <select
               value={selectedCompanyId}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+              className="w-full md:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
             >
               <option value="ALL">All Employer Companies</option>
               {companies.map((c) => (
@@ -1139,7 +1269,7 @@ export default function CustomerStatusListing({
             <select
               value={selectedSector}
               onChange={(e) => setSelectedSector(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+              className="w-full md:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
             >
               <option value="ALL">All Working Sectors</option>
               {sectors.map((s) => (
@@ -1149,12 +1279,26 @@ export default function CustomerStatusListing({
               ))}
             </select>
 
+            {/* Program Filter */}
+            <select
+              value={selectedProgramId}
+              onChange={(e) => setSelectedProgramId(e.target.value)}
+              className="w-full md:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+            >
+              <option value="ALL">All Programs</option>
+              {programs.map((program) => (
+                <option key={program.id} value={String(program.id)}>
+                  {program.name}
+                </option>
+              ))}
+            </select>
+
             {/* Export Dropdown Button (Excel, CSV, PDF) */}
             <div className="relative inline-block text-left shrink-0" ref={exportDropdownRef}>
               <button
                 type="button"
                 onClick={() => setIsExportOpen(!isExportOpen)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer border border-emerald-700"
+                className="w-full md:w-auto justify-center inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer border border-emerald-700"
                 title="Export Foreign Customer List"
               >
                 <Download size={13} className="shrink-0" />
@@ -1200,6 +1344,51 @@ export default function CustomerStatusListing({
           </div>
         </div>
 
+        {/* Date Range Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-5 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 shrink-0">
+            <Calendar size={13} className="text-slate-400" />
+            <span>Registration Date</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-semibold text-slate-400">From</span>
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full min-w-0 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-semibold text-slate-400">To</span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full min-w-0 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:outline-hidden focus:border-[#0b4da2]"
+              />
+            </label>
+          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-2 sm:ml-auto">
+            <span className="text-[11px] font-semibold text-slate-500">
+              Showing {filteredCustomers.length} of {statusCustomers.length}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition-colors cursor-pointer"
+              >
+                <X size={12} />
+                <span>Clear Filters</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700 border-collapse">
@@ -1223,10 +1412,10 @@ export default function CustomerStatusListing({
                   <td colSpan={10} className="py-12 text-center text-slate-500">
                     <StatusIcon size={36} className="mx-auto text-slate-300 mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
-                      No {status} customer records found
+                      No {isAllCustomersView ? '' : `${status} `}customer records found
                     </p>
                     <p className="text-xs text-slate-400 mt-1 mb-4">
-                      {searchQuery
+                      {searchQuery || hasActiveFilters
                         ? 'Try clearing the search query or changing filters'
                         : `No workers currently marked with "${status}" status`}
                     </p>

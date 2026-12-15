@@ -541,6 +541,16 @@ export default function SuperAdminLayout({
                 icon: Wallet,
               },
               {
+                name: 'Customer Deposit',
+                href: '/superadmin/customers/deposit-amount',
+                icon: DollarSign,
+              },
+              {
+                name: 'Customer Refund',
+                href: '/superadmin/customers/refund-amount',
+                icon: RotateCcw,
+              },
+              {
                 name: 'Documents Upload',
                 href: '/superadmin/customers/documents',
                 icon: Upload,
@@ -939,7 +949,7 @@ export default function SuperAdminLayout({
                                               : child.href === '/superadmin/companies/plans'
                                                 ? pathname.startsWith('/superadmin/companies/plans') || pathname.startsWith('/companies/plans')
                                                 : child.href === '/superadmin/customers/dashboard'
-                                                  ? pathname === '/superadmin/customers/dashboard' || pathname === '/superadmin/customers' || pathname.startsWith('/superadmin/customers/edit') || pathname.startsWith('/superadmin/customers/view') || pathname === '/customers/dashboard' || pathname === '/customers'
+                                                  ? pathname === '/superadmin/customers/dashboard' || pathname === '/superadmin/customers' || pathname.startsWith('/superadmin/customers/edit') || pathname.startsWith('/superadmin/customers/view') || pathname === '/customers/dashboard' || pathname === '/customers' || pathname.startsWith('/superadmin/customers/all') || pathname.startsWith('/customers/all')
                                                   : child.href === '/superadmin/customers/active'
                                                     ? pathname.startsWith('/superadmin/customers/active') || pathname.startsWith('/customers/active')
                                                     : child.href === '/superadmin/customers/inactive'

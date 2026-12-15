@@ -1068,7 +1068,7 @@ function CompanySectorsPageContent() {
                                   title="View Financial Statement"
                                 >
                                   <Wallet size={13} className="text-[#0b4da2]" />
-                                  <span>Statement</span>
+                                  <span>View</span>
                                 </Link>
                               </td>
                             </tr>

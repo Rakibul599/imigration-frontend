@@ -222,7 +222,8 @@ function CustomerFinancialLedgerContent({
     const cst = customerCosts.reduce((sum, c) => sum + (Number(c.total_cost_amount) || 0), 0);
 
     const pending = Math.max(0, tgt - dep);
-    const profit = Math.max(0, dep - ref - cst);
+    // Same formula as the wallet: Deposit − Refund − Cost (negative = loss)
+    const profit = dep - ref - cst;
 
     return {
       totalTarget: tgt,
@@ -868,7 +869,7 @@ function CustomerFinancialLedgerContent({
                 <TrendingUp size={16} />
               </div>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-[#0b4da2] font-mono tracking-tight">
+            <div className={`text-xl sm:text-2xl font-black font-mono tracking-tight ${totalProfit < 0 ? 'text-rose-600' : 'text-[#0b4da2]'}`}>
               RM {totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">

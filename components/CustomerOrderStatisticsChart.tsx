@@ -24,7 +24,12 @@ import { Company } from '@/lib/companies';
 import { getStoredFutureCustomers, FutureCustomerRecord } from '@/lib/futureCustomerStorage';
 import { PageStatCardConfig } from '@/lib/pageCardStorage';
 import { useDashboardCardDesign } from '@/lib/themeSettings';
-import { getStoredCustomerDeposits, getStoredCustomerRefunds } from '@/lib/customerFinanceStorage';
+import {
+  getStoredCompanyCosts,
+  getStoredCustomerDeposits,
+  getStoredCustomerRefunds,
+  getStoredCustomerTargets,
+} from '@/lib/customerFinanceStorage';
 
 interface CustomerOrderStatisticsChartProps {
   customers: CustomerRecord[];
@@ -291,65 +296,58 @@ export default function CustomerOrderStatisticsChart({
     return { validStart: actualStart, validEnd: actualEnd, totalDays: days };
   }, [startDate, endDate]);
 
-  // Baseline metric for selected scope
-  const totalScopeMetric = useMemo(() => {
-    const key = currentCard.key;
-    const list = scopedCustomers;
-
-    switch (key) {
-      case 'total_customers':
-        return list.length;
-      case 'active_permits':
-      case 'active_customers':
-        return list.filter((c) => c.status === 'active' || (!c.status && c.status !== 'inactive')).length;
-      case 'inactive_workers':
-      case 'inactive_customers':
-        return list.filter((c) => c.status === 'inactive').length;
-      case 'runaway_workers':
-      case 'runaway_customers':
-        return list.filter((c) => c.status === 'runaway').length;
-      case 'blacklist_workers':
-      case 'blacklist_customers':
-        return list.filter((c) => c.status === 'blacklist').length;
-      case 'future_candidates':
-      case 'future_customers':
-        return futureCustomers.length;
-      case 'passport_verified':
-        return list.filter((c) => c.passport_no && c.passport_no.trim()).length;
-      case 'document_dossiers':
-        return list.reduce((acc, c) => acc + (c.documents?.length || 0), 0);
-      case 'target_wallet':
-      case 'target_amount':
-        return list.length * 3500;
-      case 'deposit_wallet':
-      case 'deposit_amount':
-        return list.length * 2800;
-      case 'refund_wallet':
-      case 'refund_amount':
-        return 0;
-      case 'cost_wallet':
-        return list.length * 1200;
-      case 'pending_wallet':
-      case 'pending_amount':
-        return list.length * 700;
-      case 'profit_wallet':
-      case 'total_profit':
-      case 'customer_profit_amount':
-      case 'total_profit_amount':
-        return Math.max(0, (list.length * 2800) - (list.length * 1200));
-      default:
-        return list.length;
-    }
-  }, [currentCard.key, scopedCustomers, futureCustomers.length]);
 
   // Generate date-wise daily data points across the selected Date Range
+  // Re-read cached finance records whenever any of them change (they load after the first render)
+  const [financeVersion, setFinanceVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setFinanceVersion((v) => v + 1);
+    const events = ['customerTargetsUpdated', 'customerDepositsUpdated', 'customerRefundsUpdated', 'companyCostsUpdated'];
+    events.forEach((e) => window.addEventListener(e, bump));
+    return () => events.forEach((e) => window.removeEventListener(e, bump));
+  }, []);
+
   const chartData = useMemo(() => {
     const isSingleMonth =
       validStart.getMonth() === validEnd.getMonth() &&
       validStart.getFullYear() === validEnd.getFullYear();
 
-    const allDeposits = (currentCard.key.includes('deposit') || currentCard.key.includes('profit')) ? getStoredCustomerDeposits() : [];
-    const allRefunds = (currentCard.key.includes('refund') || currentCard.key.includes('profit')) ? getStoredCustomerRefunds() : [];
+    // Money records are limited to the customers in scope (company / program / sector filters and
+    // master-admin company access), then grouped by their own record date.
+    const scopedCustomerIds = new Set(scopedCustomers.map((c) => String(c.id)));
+    const inScope = (rec: { customer_id?: number | string | null; company_id?: string | null }) => {
+      if (!scopedCustomerIds.has(String(rec.customer_id))) return false;
+      if (selectedCompanyId !== 'ALL' && rec.company_id && rec.company_id.toLowerCase() !== selectedCompanyId.toLowerCase()) return false;
+      return true;
+    };
+    const key = currentCard.key;
+    const needsDeposits = key.includes('deposit') || key.includes('profit') || key.includes('pending');
+    const needsRefunds = key.includes('refund') || key.includes('profit');
+    const needsTargets = key.includes('target') || key.includes('pending');
+    const needsCosts = key.includes('cost') || key.includes('profit');
+
+    const sumByDate = <T,>(records: T[], getDate: (r: T) => string, getAmount: (r: T) => number) => {
+      const map = new Map<string, number>();
+      records.forEach((r) => {
+        const d = (getDate(r) || '').slice(0, 10);
+        if (!d) return;
+        map.set(d, (map.get(d) || 0) + (Number(getAmount(r)) || 0));
+      });
+      return map;
+    };
+
+    const depositsByDate = needsDeposits
+      ? sumByDate(getStoredCustomerDeposits().filter(inScope), (r) => r.deposit_date || r.created_at || '', (r) => Number(r.deposit_amount))
+      : new Map<string, number>();
+    const refundsByDate = needsRefunds
+      ? sumByDate(getStoredCustomerRefunds().filter(inScope), (r) => r.refund_date || r.created_at || '', (r) => Number(r.refund_amount))
+      : new Map<string, number>();
+    const targetsByDate = needsTargets
+      ? sumByDate(getStoredCustomerTargets().filter(inScope), (r) => r.target_date || r.created_at || '', (r) => Number(r.target_amount))
+      : new Map<string, number>();
+    const costsByDate = needsCosts
+      ? sumByDate(getStoredCompanyCosts().filter(inScope), (r) => r.expense_date || r.created_at || '', (r) => Number(r.total_cost_amount))
+      : new Map<string, number>();
 
     const data: {
       day: string;
@@ -389,6 +387,12 @@ export default function CustomerOrderStatisticsChart({
         case 'active_customers':
           pointVal = customersOnDay.filter((c) => c.status?.toLowerCase() === 'active').length;
           break;
+        case 'healthy_customers':
+          pointVal = customersOnDay.filter((c) => String(c.medical_status || '').toLowerCase() !== 'unhealthy').length;
+          break;
+        case 'unhealthy_customers':
+          pointVal = customersOnDay.filter((c) => String(c.medical_status || '').toLowerCase() === 'unhealthy').length;
+          break;
         case 'pending_customers':
           pointVal = customersOnDay.filter((c) => c.status?.toLowerCase() === 'pending').length;
           break;
@@ -408,59 +412,34 @@ export default function CustomerOrderStatisticsChart({
           pointVal = customersOnDay.reduce((acc, c) => acc + (c.documents?.length || 0), 0);
           break;
         case 'deposit_wallet':
-        case 'deposit_amount': {
-          const relevant = allDeposits.filter((dep) => {
-            const dDate = (dep.deposit_date || dep.created_at || '').slice(0, 10);
-            if (dDate !== dateStr) return false;
-            if (selectedCompanyId !== 'ALL' && dep.company_id !== selectedCompanyId) return false;
-            return true;
-          });
-          pointVal = relevant.reduce((sum, dep) => sum + (Number(dep.deposit_amount) || 0), 0);
+        case 'deposit_amount':
+          pointVal = depositsByDate.get(dateStr) || 0;
           break;
-        }
         case 'refund_wallet':
-        case 'refund_amount': {
-          const relevant = allRefunds.filter((ref) => {
-            const rDate = (ref.refund_date || ref.created_at || '').slice(0, 10);
-            if (rDate !== dateStr) return false;
-            if (selectedCompanyId !== 'ALL' && ref.company_id !== selectedCompanyId) return false;
-            return true;
-          });
-          pointVal = relevant.reduce((sum, ref) => sum + (Number(ref.refund_amount) || 0), 0);
+        case 'refund_amount':
+          pointVal = refundsByDate.get(dateStr) || 0;
           break;
-        }
         case 'target_wallet':
         case 'target_amount':
-          pointVal = customersOnDay.length * 3500;
+          pointVal = targetsByDate.get(dateStr) || 0;
           break;
         case 'cost_wallet':
-          pointVal = customersOnDay.length * 1200;
+        case 'cost_amount':
+          pointVal = costsByDate.get(dateStr) || 0;
           break;
         case 'pending_wallet':
         case 'pending_amount':
-          pointVal = customersOnDay.length * 700;
+          // Change in pending on this day: new targets minus deposits received
+          pointVal = (targetsByDate.get(dateStr) || 0) - (depositsByDate.get(dateStr) || 0);
           break;
         case 'profit_wallet':
         case 'total_profit':
         case 'customer_profit_amount':
-        case 'total_profit_amount': {
-          const relevantDep = allDeposits.filter((dep) => {
-            const dDate = (dep.deposit_date || dep.created_at || '').slice(0, 10);
-            if (dDate !== dateStr) return false;
-            if (selectedCompanyId !== 'ALL' && dep.company_id !== selectedCompanyId) return false;
-            return true;
-          });
-          const relevantRef = allRefunds.filter((ref) => {
-            const rDate = (ref.refund_date || ref.created_at || '').slice(0, 10);
-            if (rDate !== dateStr) return false;
-            if (selectedCompanyId !== 'ALL' && ref.company_id !== selectedCompanyId) return false;
-            return true;
-          });
-          const dSum = relevantDep.reduce((sum, dep) => sum + (Number(dep.deposit_amount) || 0), 0);
-          const rSum = relevantRef.reduce((sum, ref) => sum + (Number(ref.refund_amount) || 0), 0);
-          pointVal = Math.max(0, dSum - rSum);
+        case 'total_profit_amount':
+          // Same formula as the wallet: Deposit − Refund − Cost
+          pointVal =
+            (depositsByDate.get(dateStr) || 0) - (refundsByDate.get(dateStr) || 0) - (costsByDate.get(dateStr) || 0);
           break;
-        }
         default:
           pointVal = customersOnDay.length;
           break;
@@ -481,7 +460,7 @@ export default function CustomerOrderStatisticsChart({
     }
 
     return data;
-  }, [validStart, validEnd, totalDays, isCurrency, selectedCompanyId, scopedCustomers, futureCustomers, currentCard.key]);
+  }, [validStart, validEnd, totalDays, isCurrency, selectedCompanyId, scopedCustomers, futureCustomers, currentCard.key, financeVersion]);
 
   // Range Total & Daily Average
   const rangeTotal = useMemo(() => {
@@ -504,6 +483,13 @@ export default function CustomerOrderStatisticsChart({
   }, [chartData]);
 
   // Max value for YAxis domain
+  const yAxisMin = useMemo(() => {
+    const lowest = Math.min(...chartData.map((d) => d.value), 0);
+    if (lowest >= 0) return 0;
+    if (lowest < -1000) return Math.floor(lowest / 1000) * 1000;
+    return Math.floor(lowest / 10) * 10;
+  }, [chartData]);
+
   const yAxisMax = useMemo(() => {
     const highest = Math.max(...chartData.map((d) => d.value), 20);
     if (highest > 1000) {
@@ -800,7 +786,7 @@ export default function CustomerOrderStatisticsChart({
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                domain={[0, yAxisMax]}
+                domain={[yAxisMin, yAxisMax]}
                 tickCount={7}
                 tickFormatter={(val) => {
                   if (val === 0) return isCurrency ? 'RM0' : '0';

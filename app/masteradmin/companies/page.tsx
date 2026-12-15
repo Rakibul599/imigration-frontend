@@ -583,7 +583,7 @@ export default function MasterAdminCompaniesPage() {
           value: list.length.toLocaleString(),
           sub: selectedSingleCompany ? `${selectedSingleCompany.name} Customers` : 'Across permitted entities',
           isLink: true,
-          link: '/customers/dashboard',
+          link: '/masteradmin/customers/dashboard',
           theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', valColor: 'text-slate-900' },
         };
       }
@@ -593,7 +593,7 @@ export default function MasterAdminCompaniesPage() {
           value: c.toLocaleString(),
           sub: 'Authorized worker permits',
           isLink: true,
-          link: '/customers/active',
+          link: '/masteradmin/customers/active',
           theme: { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
         };
       }
@@ -603,7 +603,7 @@ export default function MasterAdminCompaniesPage() {
           value: c.toLocaleString(),
           sub: 'Suspended worker accounts',
           isLink: true,
-          link: '/customers/inactive',
+          link: '/masteradmin/customers/inactive',
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' },
         };
       }
@@ -613,7 +613,7 @@ export default function MasterAdminCompaniesPage() {
           value: c.toLocaleString(),
           sub: 'Absentee & runaway alerts',
           isLink: true,
-          link: '/customers/runaway',
+          link: '/masteradmin/customers/runaway',
           theme: { bg: 'bg-orange-50', text: 'text-orange-700', valColor: 'text-orange-600' },
         };
       }
@@ -623,7 +623,7 @@ export default function MasterAdminCompaniesPage() {
           value: c.toLocaleString(),
           sub: 'Flagged immigration records',
           isLink: true,
-          link: '/customers/blacklist',
+          link: '/masteradmin/customers/blacklist',
           theme: { bg: 'bg-slate-900', text: 'text-white', valColor: 'text-slate-900' },
         };
       }
@@ -633,7 +633,7 @@ export default function MasterAdminCompaniesPage() {
           value: c.toLocaleString(),
           sub: 'Upcoming candidate leads',
           isLink: true,
-          link: '/customers/future',
+          link: '/masteradmin/customers/future',
           theme: { bg: 'bg-purple-50', text: 'text-purple-700', valColor: 'text-purple-600' },
         };
       }
@@ -651,7 +651,7 @@ export default function MasterAdminCompaniesPage() {
           value: `RM ${targetSum.toLocaleString()}`,
           sub: 'Customer Target Pool',
           isLink: true,
-          link: '/customers/target-amount',
+          link: '/masteradmin/customers/target-amount',
           theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', valColor: 'text-slate-900' },
         };
       }
@@ -669,7 +669,7 @@ export default function MasterAdminCompaniesPage() {
           value: `RM ${depositSum.toLocaleString()}`,
           sub: 'Customer Deposit Received',
           isLink: true,
-          link: '/customers/deposit-amount',
+          link: '/masteradmin/customers/deposit-amount',
           theme: { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
         };
       }
@@ -687,7 +687,7 @@ export default function MasterAdminCompaniesPage() {
           value: `RM ${refundSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
           sub: 'Customer Refund Outflow',
           isLink: true,
-          link: '/customers/refund-amount',
+          link: '/masteradmin/customers/refund-amount',
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' },
         };
       }
@@ -702,14 +702,25 @@ export default function MasterAdminCompaniesPage() {
           if (selectedCompanyCardId !== 'ALL' && d.company_id && d.company_id.toLowerCase() !== selectedCompanyCardId.toLowerCase()) return false;
           return listCustomerIds.has(String(d.customer_id));
         });
-        const tSum = list.length === 0 ? 0 : relevantTargets.reduce((sum, t) => sum + (Number(t.target_amount) || 0), 0);
-        const dSum = list.length === 0 ? 0 : relevantDeposits.reduce((sum, d) => sum + (Number(d.deposit_amount) || 0), 0);
-        const pendingSum = Math.max(0, tSum - dSum);
+        // Pending per customer (target − deposit, never below 0), then added up — same as backend & wallet
+        const perCustomerBalance = new Map<string, number>();
+        relevantTargets.forEach((t) => {
+          const key = String(t.customer_id);
+          perCustomerBalance.set(key, (perCustomerBalance.get(key) || 0) + (Number(t.target_amount) || 0));
+        });
+        relevantDeposits.forEach((d) => {
+          const key = String(d.customer_id);
+          perCustomerBalance.set(key, (perCustomerBalance.get(key) || 0) - (Number(d.deposit_amount) || 0));
+        });
+        const pendingSum =
+          list.length === 0
+            ? 0
+            : Array.from(perCustomerBalance.values()).reduce((sum, balance) => sum + Math.max(0, balance), 0);
         return {
           value: `RM ${pendingSum.toLocaleString()}`,
           sub: 'Customer Pending Clearance Dues',
           isLink: true,
-          link: '/customers/pending-amount',
+          link: '/masteradmin/customers/pending-amount',
           theme: { bg: 'bg-amber-50', text: 'text-amber-700', valColor: 'text-amber-600' },
         };
       }
@@ -727,7 +738,7 @@ export default function MasterAdminCompaniesPage() {
           value: `RM ${costSum.toLocaleString()}`,
           sub: 'Company Operational & Levy Cost',
           isLink: true,
-          link: '/customers/company-cost',
+          link: '/masteradmin/customers/company-cost',
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' },
         };
       }
@@ -751,14 +762,18 @@ export default function MasterAdminCompaniesPage() {
         const dSum = list.length === 0 ? 0 : relevantDeposits.reduce((sum, d) => sum + (Number(d.deposit_amount) || 0), 0);
         const rSum = list.length === 0 ? 0 : relevantRefunds.reduce((sum, r) => sum + (Number(r.refund_amount) || 0), 0);
         const cSum = list.length === 0 ? 0 : relevantCosts.reduce((sum, c) => sum + (Number(c.total_cost_amount) || 0), 0);
-        const profitSum = Math.max(0, dSum - rSum - cSum);
+        // Same formula as the wallet: Deposit − Refund − Cost (negative = loss)
+        const profitSum = dSum - rSum - cSum;
 
         return {
           value: `RM ${profitSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          sub: 'Total Net Retained Margin',
+          sub: profitSum < 0 ? 'Net loss (Deposit − Refund − Cost)' : 'Deposit − Refund − Cost',
           isLink: true,
-          link: '/masteradmin/customers/statement',
-          theme: { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
+          link: '/masteradmin/customers/wallet',
+          theme:
+            profitSum < 0
+              ? { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' }
+              : { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
         };
       }
       default: {

@@ -103,6 +103,7 @@ export default function ForeignCustomerWalletView({
 
   // Filters State: Search, Program, Sector, Year, Date
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCompanyFilter, setSelectedCompanyFilter] = useState('ALL');
   const [selectedProgramFilter, setSelectedProgramFilter] = useState('ALL');
   const [selectedSectorFilter, setSelectedSectorFilter] = useState('ALL');
   const [selectedYearFilter, setSelectedYearFilter] = useState('ALL');
@@ -581,8 +582,19 @@ export default function ForeignCustomerWalletView({
     return Array.from(set).sort().reverse();
   }, [deposits, targets]);
 
+  /** Companies that own at least one customer visible to this user. */
+  const companyFilterOptions = useMemo(() => {
+    const visibleCompanyIds = new Set(
+      scopedCustomers.map((c) => String(c.company_id || '').toLowerCase().trim()).filter(Boolean)
+    );
+    return companies
+      .filter((c) => visibleCompanyIds.has(String(c.id).toLowerCase().trim()))
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  }, [companies, scopedCustomers]);
+
   const hasActiveFilters = Boolean(
     searchTerm.trim() ||
+      selectedCompanyFilter !== 'ALL' ||
       selectedProgramFilter !== 'ALL' ||
       selectedSectorFilter !== 'ALL' ||
       selectedYearFilter !== 'ALL' ||
@@ -592,6 +604,7 @@ export default function ForeignCustomerWalletView({
 
   const resetFilters = () => {
     setSearchTerm('');
+    setSelectedCompanyFilter('ALL');
     setSelectedProgramFilter('ALL');
     setSelectedSectorFilter('ALL');
     setSelectedYearFilter('ALL');
@@ -624,6 +637,17 @@ export default function ForeignCustomerWalletView({
           String(item.bank_name || '').toLowerCase().includes(q) ||
           String(item.deposited_by || '').toLowerCase().includes(q);
         if (!matchSearch) return false;
+      }
+
+      // Company Filter
+      if (selectedCompanyFilter !== 'ALL') {
+        const targetCompany = selectedCompanyFilter.toLowerCase().trim();
+        const cust = scopedCustomers.find((c) => String(c.id) === String(item.customer_id));
+        const recordCompany = String(item.company_id || '').toLowerCase().trim();
+        const custCompany = String(cust?.company_id || '').toLowerCase().trim();
+        if (recordCompany !== targetCompany && custCompany !== targetCompany) {
+          return false;
+        }
       }
 
       // 2. Program Filter
@@ -700,6 +724,7 @@ export default function ForeignCustomerWalletView({
     filteredCosts,
     profitRows,
     searchTerm,
+    selectedCompanyFilter,
     selectedProgramFilter,
     selectedSectorFilter,
     selectedYearFilter,
@@ -759,10 +784,11 @@ export default function ForeignCustomerWalletView({
 
   // Reusable Filter Bar Component
   const renderFilterToolbar = () => (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+    <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-3">
+      {/* Row 1: Search, Company and Export */}
+      <div className="flex flex-col md:flex-row md:items-center gap-2">
         {/* Search Box */}
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative flex-1 min-w-0">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -773,91 +799,115 @@ export default function ForeignCustomerWalletView({
           />
         </div>
 
-        {/* Dropdown Filters Grid */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Program Dropdown */}
-          <div className="min-w-[140px]">
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          {/* Company Dropdown */}
+          <div className="flex-1 md:w-56 min-w-0">
             <select
-              value={selectedProgramFilter}
-              onChange={(e) => setSelectedProgramFilter(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer"
+              value={selectedCompanyFilter}
+              onChange={(e) => setSelectedCompanyFilter(e.target.value)}
+              className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer"
             >
-              <option value="ALL">All Programs</option>
-              {uniquePrograms.map((p) => (
-                <option key={p} value={p}>
-                  {p}
+              <option value="ALL">All Companies</option>
+              {companyFilterOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Sector Dropdown */}
-          <div className="min-w-[130px]">
-            <select
-              value={selectedSectorFilter}
-              onChange={(e) => setSelectedSectorFilter(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer"
-            >
-              <option value="ALL">All Sectors</option>
-              {uniqueSectors.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Year Dropdown */}
-          <div className="min-w-[110px]">
-            <select
-              value={selectedYearFilter}
-              onChange={(e) => setSelectedYearFilter(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer font-mono"
-            >
-              <option value="ALL">All Years</option>
-              {uniqueYears.map((y) => (
-                <option key={y} value={y}>
-                  Year {y}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Date-wise Filter: From Date */}
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 shadow-2xs">
-            <span className="text-[10px] font-bold text-slate-400 uppercase">From:</span>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="text-xs bg-transparent border-0 focus:outline-none font-mono text-slate-700 p-0"
-            />
-          </div>
-
-          {/* Date-wise Filter: To Date */}
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 shadow-2xs">
-            <span className="text-[10px] font-bold text-slate-400 uppercase">To:</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="text-xs bg-transparent border-0 focus:outline-none font-mono text-slate-700 p-0"
-            />
-          </div>
-
-          {/* Reset Filters Button */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
-              title="Clear all active filters"
-            >
-              <X size={12} />
-              <span>Reset</span>
-            </button>
-          )}
+          {/* Export to Excel */}
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer border-0 whitespace-nowrap shrink-0"
+            title="Export the filtered records to Excel"
+          >
+            <FileSpreadsheet size={14} />
+            <span>Export</span>
+          </button>
         </div>
+      </div>
+
+      {/* Row 2: Program, Sector, Year, Date range */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end">
+        {/* Program Dropdown */}
+        <select
+          value={selectedProgramFilter}
+          onChange={(e) => setSelectedProgramFilter(e.target.value)}
+          className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer"
+        >
+          <option value="ALL">All Programs</option>
+          {uniquePrograms.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+
+        {/* Sector Dropdown */}
+        <select
+          value={selectedSectorFilter}
+          onChange={(e) => setSelectedSectorFilter(e.target.value)}
+          className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer"
+        >
+          <option value="ALL">All Sectors</option>
+          {uniqueSectors.map((sec) => (
+            <option key={sec} value={sec}>
+              {sec}
+            </option>
+          ))}
+        </select>
+
+        {/* Year Dropdown */}
+        <select
+          value={selectedYearFilter}
+          onChange={(e) => setSelectedYearFilter(e.target.value)}
+          className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs cursor-pointer font-mono"
+        >
+          <option value="ALL">All Years</option>
+          {uniqueYears.map((y) => (
+            <option key={y} value={y}>
+              Year {y}
+            </option>
+          ))}
+        </select>
+
+        {/* Date-wise Filter: From Date */}
+        <label className="flex items-center gap-1.5 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">From</span>
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="w-full min-w-0 text-xs bg-transparent border-0 focus:outline-none font-mono text-slate-700 p-0"
+          />
+        </label>
+
+        {/* Date-wise Filter: To Date */}
+        <label className="flex items-center gap-1.5 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">To</span>
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="w-full min-w-0 text-xs bg-transparent border-0 focus:outline-none font-mono text-slate-700 p-0"
+          />
+        </label>
+
+        {/* Reset Filters Button */}
+        <button
+          type="button"
+          onClick={resetFilters}
+          disabled={!hasActiveFilters}
+          className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Clear all active filters"
+        >
+          <X size={12} />
+          <span>Reset</span>
+        </button>
       </div>
     </div>
   );
@@ -1488,10 +1538,10 @@ export default function ForeignCustomerWalletView({
       {viewMode === 'overview' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Header Bar with Action Buttons */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#072d62] to-[#0b4da2] text-white flex items-center justify-center shadow-xs">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-tr from-[#072d62] to-[#0b4da2] text-white flex items-center justify-center shadow-xs">
                   <Wallet size={20} />
                 </div>
                 <div>
@@ -1505,12 +1555,12 @@ export default function ForeignCustomerWalletView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 w-full md:w-auto">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0">
               {/* 1. Deposit Amount Button */}
               <button
                 type="button"
                 onClick={() => router.push(`${baseRoute}/deposit-amount`)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer border-0"
                 title="Open Record Deposit Amount Page"
               >
                 <Plus size={15} />
@@ -1521,7 +1571,7 @@ export default function ForeignCustomerWalletView({
               <button
                 type="button"
                 onClick={() => router.push(`${baseRoute}/refund-amount`)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer border-0"
                 title="Open Record Refund Amount Page"
               >
                 <RotateCcw size={15} />
@@ -1532,28 +1582,18 @@ export default function ForeignCustomerWalletView({
               <button
                 type="button"
                 onClick={() => router.push(`${baseRoute}/company-cost`)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-pink-600 hover:bg-pink-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap bg-pink-600 hover:bg-pink-700 text-white shadow-xs transition-colors cursor-pointer border-0"
                 title="Open Add Company Cost Page"
               >
                 <Plus size={15} />
                 <span>Add Cost</span>
               </button>
 
-              {/* 4. Export to Excel */}
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors cursor-pointer"
-              >
-                <FileSpreadsheet size={14} className="text-emerald-600" />
-                <span>Export</span>
-              </button>
-
-              {/* 5. Refresh Data */}
+              {/* 4. Refresh Data */}
               <button
                 type="button"
                 onClick={refreshData}
-                className="inline-flex items-center justify-center p-2 border border-slate-300 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs cursor-pointer bg-white"
+                className="shrink-0 inline-flex items-center justify-center p-2 border border-slate-300 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs cursor-pointer bg-white"
                 title="Refresh All Records"
               >
                 <RefreshCw size={14} />
@@ -1696,11 +1736,11 @@ export default function ForeignCustomerWalletView({
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Top Detail Bar with Back Button & Quick Switcher */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-3.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setViewMode('overview')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer border-0 shadow-2xs"
+                className="self-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer border-0 shadow-2xs whitespace-nowrap"
                 title="Return to the 5 wallet cards overview"
               >
                 <ArrowLeft size={15} />
@@ -1725,9 +1765,9 @@ export default function ForeignCustomerWalletView({
             </div>
 
             {/* Quick Actions & Tab Switcher */}
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 min-w-0 w-full md:w-auto">
               {/* Card Switcher Pills */}
-              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto min-w-0 flex-1 md:flex-none">
                 {cardConfigs.map((cfg) => (
                   <button
                     key={cfg.key}
@@ -1743,16 +1783,6 @@ export default function ForeignCustomerWalletView({
                   </button>
                 ))}
               </div>
-
-              {/* Export to Excel */}
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors cursor-pointer"
-              >
-                <FileSpreadsheet size={13} className="text-emerald-600" />
-                <span>Export</span>
-              </button>
 
               {/* Refresh Data */}
               <button

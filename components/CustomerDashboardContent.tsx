@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import * as XLSX from 'xlsx';
 import Select2Search, { Select2Option } from '@/components/Select2Search';
 import {
   AlertCircle,
@@ -117,21 +116,25 @@ const DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS: PageStatCardConfig[] = [
   { id: 'total_customers', title: 'Total Customer', subtitle: '', icon: 'Users', order_num: 1, metric_type: 'total_customers' },
   { id: 'active_customers', title: 'Total Active Customer', subtitle: '', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
   { id: 'inactive_customers', title: 'Total Inactive Customer', subtitle: '', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
-  { id: 'runaway_customers', title: 'Total Runaway Customer', subtitle: '', icon: 'UserMinus', order_num: 4, metric_type: 'runaway_customers' },
-  { id: 'blacklist_customers', title: 'Total Black List Customer', subtitle: '', icon: 'ShieldAlert', order_num: 5, metric_type: 'blacklist_customers' },
-  { id: 'future_customers', title: 'Total Future Customer', subtitle: '', icon: 'Sparkles', order_num: 6, metric_type: 'future_customers' },
-  { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: '', icon: 'Target', order_num: 7, metric_type: 'target_wallet' },
-  { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 8, metric_type: 'deposit_wallet' },
-  { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 9, metric_type: 'refund_wallet' },
-  { id: 'pending_amount', title: 'Total Customer Pending Amount', subtitle: '', icon: 'Clock', order_num: 10, metric_type: 'pending_wallet' },
-  { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 11, metric_type: 'cost_wallet' },
-  { id: 'total_profit', title: 'Total Profit Amount', subtitle: '', icon: 'TrendingUp', order_num: 12, metric_type: 'profit_wallet' },
+  { id: 'healthy_customers', title: 'Total Healthy Customer', subtitle: '', icon: 'HeartPulse', order_num: 4, metric_type: 'healthy_customers' },
+  { id: 'unhealthy_customers', title: 'Total Unhealthy Customer', subtitle: '', icon: 'HeartCrack', order_num: 5, metric_type: 'unhealthy_customers' },
+  { id: 'runaway_customers', title: 'Total Runaway Customer', subtitle: '', icon: 'UserMinus', order_num: 6, metric_type: 'runaway_customers' },
+  { id: 'blacklist_customers', title: 'Total Black List Customer', subtitle: '', icon: 'ShieldAlert', order_num: 7, metric_type: 'blacklist_customers' },
+  { id: 'future_customers', title: 'Total Future Customer', subtitle: '', icon: 'Sparkles', order_num: 8, metric_type: 'future_customers' },
+  { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: '', icon: 'Target', order_num: 9, metric_type: 'target_wallet' },
+  { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 10, metric_type: 'deposit_wallet' },
+  { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 11, metric_type: 'refund_wallet' },
+  { id: 'pending_amount', title: 'Total Customer Pending Amount', subtitle: '', icon: 'Clock', order_num: 12, metric_type: 'pending_wallet' },
+  { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 13, metric_type: 'cost_wallet' },
+  { id: 'total_profit', title: 'Total Profit Amount', subtitle: '', icon: 'TrendingUp', order_num: 14, metric_type: 'profit_wallet' },
 ];
 
 const CUSTOMER_CARD_METRIC_OPTIONS = [
   { id: 'total_customers', label: 'Total Customer (Live Count)' },
   { id: 'active_customers', label: 'Total Active Customer (Live Count)' },
   { id: 'inactive_customers', label: 'Total Inactive Customer (Live Count)' },
+  { id: 'healthy_customers', label: 'Total Healthy Customer (Live Count)' },
+  { id: 'unhealthy_customers', label: 'Total Unhealthy Customer (Live Count)' },
   { id: 'runaway_customers', label: 'Total Runaway Customer (Live Count)' },
   { id: 'blacklist_customers', label: 'Total Black List Customer (Live Count)' },
   { id: 'future_customers', label: 'Total Future Customer (Live Count)' },
@@ -220,33 +223,6 @@ export default function CustomerDashboardContent({
   const [initialShowAdd, setInitialShowAdd] = useState(false);
   const [cards, setCards] = useState<PageStatCardConfig[]>(DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
 
-  // Table Filter States
-  const [searchTerm, setSearchTerm] = useState('');
-  const [tableStatusFilter, setTableStatusFilter] = useState<'all' | 'active' | 'inactive' | 'runaway' | 'blacklist' | 'absent' | 'pending'>('all');
-  const [tableSectorFilter, setTableSectorFilter] = useState('ALL');
-  const [tableCompanyFilter, setTableCompanyFilter] = useState('ALL');
-
-  // Export Dropdown State & Ref
-  const [isExportOpen, setIsExportOpen] = useState(false);
-  const exportDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        exportDropdownRef.current &&
-        !exportDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsExportOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
-  // Deletion Modal & Toast
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
   const showToast = (type: 'success' | 'info' | 'error', message: string) => {
@@ -587,17 +563,6 @@ export default function CustomerDashboardContent({
     }, 300);
   };
 
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteCustomer(id);
-      setCustomers((prev) => prev.filter((c) => c.id !== id));
-      setDeleteConfirmId(null);
-      showToast('info', 'Customer record was successfully deleted.');
-    } catch {
-      showToast('error', 'Failed to delete customer record.');
-    }
-  };
-
   // Customers filtered by Top Card Select2 Filters
   const customersFilteredForCards = useMemo(() => {
     return customers.filter((cust) => {
@@ -712,6 +677,22 @@ export default function CustomerDashboardContent({
     ];
   }, [customers, companies]);
 
+  /** Link to the full customer list, carrying the dashboard's card filters over. */
+  const buildAllCustomersLink = (extraParams: Record<string, string> = {}): string => {
+    const params = new URLSearchParams();
+    if (selectedCompanyCardId !== 'ALL') params.set('company', selectedCompanyCardId);
+    if (selectedProgramCardId !== 'ALL') params.set('program', selectedProgramCardId);
+    if (selectedSectorCardId !== 'ALL') params.set('sector', selectedSectorCardId);
+    if (selectedYearCardId !== 'ALL') params.set('year', selectedYearCardId);
+    Object.entries(extraParams).forEach(([key, value]) => params.set(key, value));
+    const query = params.toString();
+    return `${baseRoute}/all${query ? `?${query}` : ''}`;
+  };
+
+  /** A customer counts as unhealthy only when explicitly marked so; missing values are treated as healthy. */
+  const isUnhealthyCustomer = (cust: CustomerRecord): boolean =>
+    String(cust.medical_status || '').toLowerCase() === 'unhealthy';
+
   // Dynamic Card Metric Values calculation based on selected filters
   const getCardMetrics = (card: PageStatCardConfig) => {
     const metric = card.metric_type || card.id;
@@ -722,9 +703,9 @@ export default function CustomerDashboardContent({
       case 'total_customers': {
         return {
           value: list.length.toLocaleString(),
-          sub: 'Across selected employer entities • View Directory →',
+          sub: 'Across selected employer entities • View Customer List →',
           isLink: true,
-          link: `${baseRoute}/dashboard`,
+          link: buildAllCustomersLink(),
           theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', valColor: 'text-slate-900' },
         };
       }
@@ -748,6 +729,26 @@ export default function CustomerDashboardContent({
           isLink: true,
           link: `${baseRoute}/inactive`,
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' },
+        };
+      }
+      case 'healthy_customers': {
+        const c = list.filter((w) => !isUnhealthyCustomer(w)).length;
+        return {
+          value: c.toLocaleString(),
+          sub: 'Medically fit workers • View Healthy →',
+          isLink: true,
+          link: buildAllCustomersLink({ medical: 'Healthy' }),
+          theme: { bg: 'bg-teal-50', text: 'text-teal-700', valColor: 'text-teal-600' },
+        };
+      }
+      case 'unhealthy_customers': {
+        const c = list.filter((w) => isUnhealthyCustomer(w)).length;
+        return {
+          value: c.toLocaleString(),
+          sub: 'Medically unfit workers • View Unhealthy →',
+          isLink: true,
+          link: buildAllCustomersLink({ medical: 'Unhealthy' }),
+          theme: { bg: 'bg-amber-50', text: 'text-amber-700', valColor: 'text-amber-600' },
         };
       }
       case 'runaway_workers':
@@ -863,9 +864,22 @@ export default function CustomerDashboardContent({
           if (selectedCompanyCardId !== 'ALL' && d.company_id && d.company_id.toLowerCase() !== selectedCompanyCardId.toLowerCase()) return false;
           return listCustomerIds.has(String(d.customer_id));
         });
-        const tSum = list.length === 0 ? 0 : relevantTargets.reduce((sum, t) => sum + (Number(t.target_amount) || 0), 0);
-        const dSum = list.length === 0 ? 0 : relevantDeposits.reduce((sum, d) => sum + (Number(d.deposit_amount) || 0), 0);
-        const pendingSum = Math.max(0, tSum - dSum);
+        // Pending is worked out per customer (target − deposit, never below 0) and then added up,
+        // the same way the backend and the wallet do. One customer's overpayment must not hide
+        // another customer's due amount.
+        const perCustomerBalance = new Map<string, number>();
+        relevantTargets.forEach((t) => {
+          const key = String(t.customer_id);
+          perCustomerBalance.set(key, (perCustomerBalance.get(key) || 0) + (Number(t.target_amount) || 0));
+        });
+        relevantDeposits.forEach((d) => {
+          const key = String(d.customer_id);
+          perCustomerBalance.set(key, (perCustomerBalance.get(key) || 0) - (Number(d.deposit_amount) || 0));
+        });
+        const pendingSum =
+          list.length === 0
+            ? 0
+            : Array.from(perCustomerBalance.values()).reduce((sum, balance) => sum + Math.max(0, balance), 0);
         return {
           value: `RM ${pendingSum.toLocaleString()}`,
           isLink: true,
@@ -911,14 +925,18 @@ export default function CustomerDashboardContent({
         const refundSum = list.length === 0 ? 0 : relevantRefunds.reduce((sum, r) => sum + (Number(r.refund_amount) || 0), 0);
         const costSum = list.length === 0 ? 0 : relevantCosts.reduce((sum, c) => sum + (Number(c.total_cost_amount) || 0), 0);
 
-        const profitSum = Math.max(0, depositSum - refundSum - costSum);
+        // Same formula as the wallet (can be negative when costs and refunds exceed deposits)
+        const profitSum = depositSum - refundSum - costSum;
 
         return {
           value: `RM ${profitSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          sub: 'Total Net Retained Margin',
+          sub: profitSum < 0 ? 'Net loss (Deposit − Refund − Cost) • View Wallet →' : 'Deposit − Refund − Cost • View Wallet →',
           isLink: true,
-          link: `${baseRoute}/statement`,
-          theme: { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
+          link: `${baseRoute}/wallet`,
+          theme:
+            profitSum < 0
+              ? { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' }
+              : { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
         };
       }
       default: {
@@ -929,456 +947,6 @@ export default function CustomerDashboardContent({
           theme: { bg: 'bg-slate-100', text: 'text-slate-700', valColor: 'text-slate-800' },
         };
       }
-    }
-  };
-
-  // Status Tab Counts for the Table
-  const statusCounts = useMemo(() => {
-    return {
-      all: customers.length,
-      active: customers.filter((c) => c.status === 'active').length,
-      inactive: customers.filter((c) => c.status === 'inactive').length,
-      runaway: customers.filter((c) => c.status === 'runaway').length,
-      blacklist: customers.filter((c) => c.status === 'blacklist').length,
-      absent: customers.filter((c) => c.status === 'absent').length,
-      pending: customers.filter((c) => c.status === 'pending').length,
-    };
-  }, [customers]);
-
-  // Filtered customer list for the Table
-  const filteredCustomers = useMemo(() => {
-    return customers.filter((cust) => {
-      const term = searchTerm.toLowerCase().trim();
-      const matchSearch =
-        !term ||
-        cust.full_name.toLowerCase().includes(term) ||
-        cust.nid_no.toLowerCase().includes(term) ||
-        (cust.passport_no && cust.passport_no.toLowerCase().includes(term)) ||
-        (cust.phone && cust.phone.toLowerCase().includes(term)) ||
-        (cust.email && cust.email.toLowerCase().includes(term)) ||
-        (cust.working_sector && cust.working_sector.toLowerCase().includes(term)) ||
-        (cust.working_address && cust.working_address.toLowerCase().includes(term));
-
-      const matchStatus =
-        tableStatusFilter === 'all' || cust.status === tableStatusFilter;
-
-      const matchSector =
-        tableSectorFilter === 'ALL' ||
-        (cust.working_sector && cust.working_sector.toLowerCase() === tableSectorFilter.toLowerCase());
-
-      const matchCompany =
-        tableCompanyFilter === 'ALL' ||
-        (cust.company_id && cust.company_id.toLowerCase() === tableCompanyFilter.toLowerCase());
-
-      return matchSearch && matchStatus && matchSector && matchCompany;
-    });
-  }, [customers, searchTerm, tableStatusFilter, tableSectorFilter, tableCompanyFilter]);
-
-  const getCustomerExportRow = (cust: CustomerRecord, idx: number) => {
-    const compMatch = companies.find(
-      (c) => c.id.toLowerCase() === (cust.company_id || '').toLowerCase()
-    );
-    const companyName = compMatch ? compMatch.name : cust.company_id || cust.other_company_name || '—';
-    const docCount = Array.isArray(cust.documents) ? cust.documents.length : 0;
-
-    return {
-      sl: idx + 1,
-      name: cust.full_name || '',
-      passport: cust.passport_no || '—',
-      nid: cust.nid_no || '—',
-      company: companyName,
-      sector: cust.working_sector || 'General',
-      salary: cust.basic_salary || '—',
-      phone: cust.phone || cust.worker_phone || '—',
-      email: cust.email || '—',
-      country: cust.country || 'Malaysia / Expat',
-      dossiers: docCount,
-      status: (cust.status || 'active').toUpperCase(),
-      agent: cust.agent_name || '—',
-      program: cust.program_name || '—',
-    };
-  };
-
-  const handleExportExcel = () => {
-    setIsExportOpen(false);
-    if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
-      return;
-    }
-
-    const data = filteredCustomers.map((cust, idx) => {
-      const row = getCustomerExportRow(cust, idx);
-      return {
-        '#': row.sl,
-        'Worker Name': row.name,
-        'Country': row.country,
-        'Passport No': row.passport,
-        'NID No': row.nid,
-        'Employer Company': row.company,
-        'Sector': row.sector,
-        'Basic Salary': row.salary,
-        'Phone': row.phone,
-        'Email': row.email,
-        'Dossiers Count': row.dossiers,
-        'Status': row.status,
-        'Agent': row.agent,
-        'Program': row.program,
-      };
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    worksheet['!cols'] = [
-      { wch: 5 },  // #
-      { wch: 25 }, // Worker Name
-      { wch: 18 }, // Country
-      { wch: 16 }, // Passport No
-      { wch: 16 }, // NID No
-      { wch: 28 }, // Company
-      { wch: 18 }, // Sector
-      { wch: 14 }, // Basic Salary
-      { wch: 18 }, // Phone
-      { wch: 24 }, // Email
-      { wch: 14 }, // Dossiers
-      { wch: 14 }, // Status
-      { wch: 18 }, // Agent
-      { wch: 18 }, // Program
-    ];
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Foreign Customers');
-    const today = new Date().toISOString().split('T')[0];
-    XLSX.writeFile(workbook, `foreign_customers_${today}.xlsx`);
-  };
-
-  const handleExportCSV = () => {
-    setIsExportOpen(false);
-    if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
-      return;
-    }
-
-    const headers = [
-      '#',
-      'Worker Name',
-      'Country',
-      'Passport No',
-      'NID No',
-      'Employer Company',
-      'Sector',
-      'Basic Salary',
-      'Phone',
-      'Email',
-      'Dossiers Count',
-      'Status',
-      'Agent',
-      'Program',
-    ];
-
-    const escapeCSV = (val: any) => {
-      if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const rows = filteredCustomers.map((cust, idx) => {
-      const row = getCustomerExportRow(cust, idx);
-      return [
-        row.sl,
-        escapeCSV(row.name),
-        escapeCSV(row.country),
-        escapeCSV(row.passport),
-        escapeCSV(row.nid),
-        escapeCSV(row.company),
-        escapeCSV(row.sector),
-        escapeCSV(row.salary),
-        escapeCSV(row.phone),
-        escapeCSV(row.email),
-        row.dossiers,
-        escapeCSV(row.status),
-        escapeCSV(row.agent),
-        escapeCSV(row.program),
-      ].join(',');
-    });
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const today = new Date().toISOString().split('T')[0];
-    link.setAttribute('href', url);
-    link.setAttribute('download', `foreign_customers_${today}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportPDF = () => {
-    setIsExportOpen(false);
-    if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
-      return;
-    }
-
-    const today = new Date().toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-
-    const rowsHtml = filteredCustomers
-      .map((cust, idx) => {
-        const row = getCustomerExportRow(cust, idx);
-        const isAct = row.status === 'ACTIVE';
-        const isRunaway = row.status === 'RUNAWAY';
-        const isBlacklist = row.status === 'BLACKLIST';
-        const badgeClass = isAct
-          ? 'badge-active'
-          : isRunaway
-          ? 'badge-runaway'
-          : isBlacklist
-          ? 'badge-blacklist'
-          : 'badge-inactive';
-
-        return `
-          <tr>
-            <td style="text-align: center;">${row.sl}</td>
-            <td style="font-weight: 600;">
-              <div>${row.name || '—'}</div>
-              <div style="font-size: 9px; color: #64748b; font-weight: normal;">${row.country}</div>
-            </td>
-            <td style="font-family: monospace;">${row.passport}</td>
-            <td style="font-family: monospace;">${row.nid}</td>
-            <td style="font-weight: 500;">${row.company}</td>
-            <td>${row.sector}</td>
-            <td style="font-family: monospace;">${row.salary}</td>
-            <td style="font-family: monospace;">${row.phone}</td>
-            <td style="text-align: center; font-family: monospace;">${row.dossiers}</td>
-            <td style="text-align: center;">
-              <span class="badge ${badgeClass}">${row.status}</span>
-            </td>
-          </tr>
-        `;
-      })
-      .join('');
-
-    const totalActive = filteredCustomers.filter((c) => c.status === 'active').length;
-    const totalInactive = filteredCustomers.filter((c) => c.status === 'inactive').length;
-    const totalRunaway = filteredCustomers.filter((c) => c.status === 'runaway').length;
-    const totalBlacklist = filteredCustomers.filter((c) => c.status === 'blacklist').length;
-
-    const printContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>Foreign Customer Registry Report - ${today}</title>
-        <style>
-          @page {
-            size: landscape;
-            margin: 8mm;
-          }
-          * {
-            box-sizing: border-box;
-          }
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            color: #1e293b;
-            margin: 0;
-            padding: 16px;
-            font-size: 11px;
-            background: #fff;
-          }
-          .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid #0b4da2;
-            padding-bottom: 10px;
-            margin-bottom: 12px;
-          }
-          .title {
-            font-size: 18px;
-            font-weight: 800;
-            color: #0b4da2;
-            margin: 0;
-          }
-          .subtitle {
-            font-size: 11px;
-            color: #64748b;
-            margin-top: 2px;
-          }
-          .meta {
-            text-align: right;
-            font-size: 11px;
-            color: #475569;
-          }
-          .summary-bar {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 14px;
-          }
-          .summary-card {
-            flex: 1;
-            padding: 8px 10px;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            background: #f8fafc;
-          }
-          .summary-card .lbl {
-            font-size: 9px;
-            text-transform: uppercase;
-            font-weight: 700;
-            color: #64748b;
-          }
-          .summary-card .val {
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-            margin-top: 2px;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 10px;
-          }
-          th {
-            background: #0b4da2;
-            color: #ffffff;
-            font-weight: 700;
-            text-align: left;
-            padding: 6px 7px;
-            border: 1px solid #083c7e;
-            white-space: nowrap;
-          }
-          td {
-            padding: 5px 7px;
-            border: 1px solid #e2e8f0;
-            vertical-align: middle;
-          }
-          tr:nth-child(even) {
-            background: #f8fafc;
-          }
-          .badge {
-            display: inline-block;
-            padding: 1px 5px;
-            border-radius: 4px;
-            font-size: 9px;
-            font-weight: 700;
-            text-transform: uppercase;
-          }
-          .badge-active {
-            background: #dcfce7;
-            color: #15803d;
-            border: 1px solid #bbf7d0;
-          }
-          .badge-inactive {
-            background: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fecaca;
-          }
-          .badge-runaway {
-            background: #ffedd5;
-            color: #c2410c;
-            border: 1px solid #fed7aa;
-          }
-          .badge-blacklist {
-            background: #0f172a;
-            color: #f8fafc;
-            border: 1px solid #020617;
-          }
-          .footer {
-            margin-top: 12px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 9px;
-            color: #94a3b8;
-          }
-          @media print {
-            body {
-              padding: 0;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <h1 class="title">FOREIGN CUSTOMER REGISTRY REPORT</h1>
-            <div class="subtitle">Foreign Customer / Worker Directory</div>
-          </div>
-          <div class="meta">
-            <div><strong>Report Date:</strong> ${today}</div>
-            <div><strong>Total Filtered:</strong> ${filteredCustomers.length} Records</div>
-          </div>
-        </div>
-
-        <div class="summary-bar">
-          <div class="summary-card">
-            <div class="lbl">Total Listed</div>
-            <div class="val">${filteredCustomers.length}</div>
-          </div>
-          <div class="summary-card">
-            <div class="lbl">Active Permits</div>
-            <div class="val" style="color: #15803d;">${totalActive}</div>
-          </div>
-          <div class="summary-card">
-            <div class="lbl">Inactive</div>
-            <div class="val" style="color: #b91c1c;">${totalInactive}</div>
-          </div>
-          <div class="summary-card">
-            <div class="lbl">Runaway Alerts</div>
-            <div class="val" style="color: #c2410c;">${totalRunaway}</div>
-          </div>
-          <div class="summary-card">
-            <div class="lbl">Blacklist</div>
-            <div class="val" style="color: #0f172a;">${totalBlacklist}</div>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 25px; text-align: center;">#</th>
-              <th>Worker Name</th>
-              <th>Passport</th>
-              <th>NID No</th>
-              <th>Employer Company</th>
-              <th>Sector</th>
-              <th>Salary</th>
-              <th>Contact</th>
-              <th style="text-align: center;">Dossiers</th>
-              <th style="text-align: center;">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
-        </table>
-
-        <div class="footer">
-          <span>Generated by Foreign Customer Management System</span>
-          <span>Confidential</span>
-        </div>
-
-        <script>
-          window.onload = function() {
-            setTimeout(function() {
-              window.print();
-            }, 300);
-          };
-        </script>
-      </body>
-      </html>
-    `;
-
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.open();
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-    } else {
-      window.print();
     }
   };
 
@@ -1395,6 +963,8 @@ export default function CustomerDashboardContent({
       total_customers: 'total_customers',
       active_customers: 'active_customers',
       inactive_customers: 'inactive_customers',
+      healthy_customers: 'healthy_customers',
+      unhealthy_customers: 'unhealthy_customers',
       runaway_customers: 'runaway_customers',
       blacklist_customers: 'blacklist_customers',
       future_customers: 'future_customers',
@@ -1447,19 +1017,21 @@ export default function CustomerDashboardContent({
       total_customers: 1,
       active_customers: 2,
       inactive_customers: 3,
-      runaway_customers: 4,
-      blacklist_customers: 5,
-      future_customers: 6,
-      target_amount: 7,
-      target_wallet: 7,
-      deposit_amount: 8,
-      deposit_wallet: 8,
-      refund_amount: 9,
-      refund_wallet: 9,
-      pending_amount: 10,
-      pending_wallet: 10,
-      cost_amount: 11,
-      cost_wallet: 11,
+      healthy_customers: 4,
+      unhealthy_customers: 5,
+      runaway_customers: 6,
+      blacklist_customers: 7,
+      future_customers: 8,
+      target_amount: 9,
+      target_wallet: 9,
+      deposit_amount: 10,
+      deposit_wallet: 10,
+      refund_amount: 11,
+      refund_wallet: 11,
+      pending_amount: 12,
+      pending_wallet: 12,
+      cost_amount: 13,
+      cost_wallet: 13,
     };
 
     return [...list].sort((a, b) => {
@@ -1803,420 +1375,6 @@ export default function CustomerDashboardContent({
           statCards={activeStatCards}
           initialCardKey="total_customers"
         />
-      )}
-
-      {/* ========================================================================= */}
-      {/* 4. FILTER AND SEARCH BAR FOR CUSTOMER REGISTRY TABLE */}
-      {/* ========================================================================= */}
-      {portalType !== 'employee' && (
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3.5">
-        {/* Search Bar & Dropdown Filters (with Status Dropdown) */}
-        <div className="flex flex-col 2xl:flex-row items-stretch 2xl:items-center justify-between gap-3">
-          {/* Search Bar */}
-          <div className="relative w-full 2xl:w-72 shrink-0">
-            <Search
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search worker by name, passport, NID, phone..."
-              className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 transition-all shadow-xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 bg-transparent border-0 cursor-pointer"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            {/* Status Dropdown Filter */}
-            <div className="relative shrink-0">
-              <select
-                value={tableStatusFilter}
-                onChange={(e) => setTableStatusFilter(e.target.value as any)}
-                className="appearance-none bg-white hover:bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-7 py-2 text-xs text-slate-800 font-bold focus:outline-none focus:border-[#0b4da2] shadow-2xs cursor-pointer w-36 sm:w-40 truncate"
-                title="Filter table by status"
-              >
-                <option value="all">All Customer ({statusCounts.all})</option>
-                <option value="active">Active ({statusCounts.active})</option>
-                <option value="inactive">Inactive ({statusCounts.inactive})</option>
-                <option value="runaway">Runaway ({statusCounts.runaway})</option>
-                <option value="blacklist">Black List ({statusCounts.blacklist})</option>
-                <option value="absent">Absent ({statusCounts.absent})</option>
-                <option value="pending">Pending ({statusCounts.pending})</option>
-              </select>
-              <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            </div>
-
-            {/* Sector Dropdown Filter */}
-            <div className="relative shrink-0">
-              <select
-                value={tableSectorFilter}
-                onChange={(e) => setTableSectorFilter(e.target.value)}
-                className="appearance-none bg-white hover:bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-7 py-2 text-xs text-slate-700 font-medium focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer w-32 sm:w-36 truncate"
-                title="Filter table by sector"
-              >
-                <option value="ALL">All Sectors</option>
-                {sectors.map((s) => (
-                  <option key={s.id} value={s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            </div>
-
-            {/* Employer Company Dropdown Filter */}
-            <div className="relative shrink-0">
-              <select
-                value={tableCompanyFilter}
-                onChange={(e) => setTableCompanyFilter(e.target.value)}
-                className="appearance-none bg-white hover:bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-7 py-2 text-xs text-slate-700 font-medium focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer w-36 sm:w-44 truncate"
-                title="Filter table by company"
-              >
-                <option value="ALL">All Companies</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            </div>
-
-            {/* Reset Filters button */}
-            {(tableStatusFilter !== 'all' || tableSectorFilter !== 'ALL' || tableCompanyFilter !== 'ALL' || searchTerm) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTableStatusFilter('all');
-                  setTableSectorFilter('ALL');
-                  setTableCompanyFilter('ALL');
-                  setSearchTerm('');
-                }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2.5 py-2 rounded-lg transition-colors cursor-pointer shrink-0"
-                title="Reset all filters"
-              >
-                <RotateCcw size={12} />
-                <span>Reset</span>
-              </button>
-            )}
-
-            {/* Export Dropdown Button (Excel, CSV, PDF) */}
-            <div className="relative inline-block text-left shrink-0" ref={exportDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsExportOpen(!isExportOpen)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer border border-emerald-700 shrink-0 whitespace-nowrap"
-                title="Export Foreign Customer List"
-              >
-                <Download size={13} className="shrink-0" />
-                <span>Export</span>
-                <ChevronDown
-                  size={13}
-                  className={`transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              {isExportOpen && (
-                <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                    Export ({filteredCustomers.length} records)
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleExportExcel}
-                    className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2.5 transition-colors cursor-pointer border-0 bg-transparent"
-                  >
-                    <FileSpreadsheet size={15} className="text-emerald-600 shrink-0" />
-                    <span>Export Excel (.xlsx)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportCSV}
-                    className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2.5 transition-colors cursor-pointer border-0 bg-transparent"
-                  >
-                    <FileText size={15} className="text-blue-600 shrink-0" />
-                    <span>Export CSV (.csv)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportPDF}
-                    className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2.5 transition-colors cursor-pointer border-0 bg-transparent"
-                  >
-                    <Printer size={15} className="text-rose-600 shrink-0" />
-                    <span>Export PDF (.pdf)</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Customers Table */}
-        <div className="overflow-x-auto pt-1">
-          <table className="w-full text-left text-xs text-slate-700 border-collapse">
-            <thead>
-              <tr className="bg-slate-50/80 text-slate-600 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200">
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">Worker Name</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">Passport</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">NID No</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[160px]">Employer Company</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[140px]">Sector</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[110px]">Salary</th>
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">Contact</th>
-                <th className="py-3.5 px-4 whitespace-nowrap text-center min-w-[100px]">Dossiers</th>
-                <th className="py-3.5 px-4 whitespace-nowrap text-center min-w-[110px]">Status</th>
-                <th className="py-3.5 px-4 whitespace-nowrap text-right min-w-[140px]">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-500">
-                    <Users size={36} className="mx-auto text-slate-300 mb-2" />
-                    <p className="text-sm font-semibold text-slate-700">No customer records found</p>
-                    <p className="text-xs text-slate-400 mt-1 mb-4">
-                      {searchTerm
-                        ? 'Try clearing the search query or changing filters'
-                        : 'No foreign workers registered in this category'}
-                    </p>
-                    <Link
-                      href={`${baseRoute}/create`}
-                      className="inline-flex items-center gap-1.5 bg-[#0b4da2] text-white px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer border-0 shadow-xs no-underline"
-                    >
-                      <Plus size={14} />
-                      <span>Register Customer</span>
-                    </Link>
-                  </td>
-                </tr>
-              ) : (
-                filteredCustomers.map((cust) => {
-                  const compMatch = companies.find(
-                    (c) => c.id.toLowerCase() === (cust.company_id || '').toLowerCase()
-                  );
-                  const docCount = Array.isArray(cust.documents) ? cust.documents.length : 0;
-
-                  return (
-                    <tr key={cust.id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* Worker Name */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <Link
-                            href={`${baseRoute}/statement?id=${cust.id}`}
-                            className="shrink-0 group cursor-pointer"
-                            title="View Financial Statement & Wallet"
-                          >
-                            {cust.profile_pic || cust.profile_image ? (
-                              <img
-                                src={getFileUrl(cust.profile_pic || cust.profile_image)}
-                                alt={cust.full_name}
-                                className="w-9 h-9 rounded-full object-cover shadow-xs shrink-0 border border-slate-200 group-hover:ring-2 group-hover:ring-[#0b4da2] transition-all"
-                              />
-                            ) : (
-                              <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs shrink-0 group-hover:bg-blue-50 group-hover:text-[#0b4da2] transition-all">
-                                {cust.full_name
-                                  .split(' ')
-                                  .map((n) => n[0])
-                                  .slice(0, 2)
-                                  .join('')
-                                  .toUpperCase() || 'CW'}
-                              </div>
-                            )}
-                          </Link>
-                          <div>
-                            <Link
-                              href={`${baseRoute}/statement?id=${cust.id}`}
-                              className="font-bold text-slate-900 hover:text-[#0b4da2] hover:underline text-xs transition-colors cursor-pointer block"
-                              title="View Financial Statement & Wallet"
-                            >
-                              {cust.full_name}
-                            </Link>
-                            <div className="text-[11px] text-slate-400">
-                              {cust.country || 'Malaysia / Expat'}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Passport */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap font-mono text-xs">
-                        <span className="font-semibold text-slate-800">
-                          {cust.passport_no || '—'}
-                        </span>
-                      </td>
-
-                      {/* NID No */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap font-mono text-xs">
-                        <span className="font-semibold text-slate-800">
-                          {cust.nid_no || '—'}
-                        </span>
-                      </td>
-
-                      {/* Employer Company */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap">
-                        <span className="font-semibold text-slate-800">
-                          {compMatch ? compMatch.name : cust.company_id || cust.other_company_name || '—'}
-                        </span>
-                      </td>
-
-                      {/* Working Sector */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap">
-                        <span className="font-medium text-slate-800">
-                          {cust.working_sector || 'General'}
-                        </span>
-                      </td>
-
-                      {/* Basic Salary */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap font-mono text-xs">
-                        <span className="text-slate-800 font-semibold">
-                          {cust.basic_salary || '—'}
-                        </span>
-                      </td>
-
-                      {/* Contact */}
-                      <td className="py-4 px-4 align-middle whitespace-nowrap font-mono text-xs">
-                        <span className="text-slate-800">
-                          {cust.phone || cust.worker_phone || '—'}
-                        </span>
-                      </td>
-
-                      {/* Documents */}
-                      <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            docCount > 0
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-slate-100 text-slate-400'
-                          }`}
-                        >
-                          <FileText size={11} />
-                          <span>{docCount} files</span>
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            cust.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : cust.status === 'pending'
-                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                              : cust.status === 'absent'
-                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                              : cust.status === 'runaway'
-                              ? 'bg-orange-50 text-orange-700 border border-orange-200'
-                              : cust.status === 'blacklist'
-                              ? 'bg-rose-950 text-rose-100 border border-rose-900'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              cust.status === 'active'
-                                ? 'bg-emerald-500'
-                                : cust.status === 'pending'
-                                ? 'bg-amber-500'
-                                : cust.status === 'absent'
-                                ? 'bg-purple-500'
-                                : cust.status === 'runaway'
-                                ? 'bg-orange-500'
-                                : cust.status === 'blacklist'
-                                ? 'bg-rose-400'
-                                : 'bg-rose-500'
-                            }`}
-                          />
-                          <span className="capitalize">
-                            {cust.status === 'blacklist' ? 'Black List' : cust.status || 'Active'}
-                          </span>
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-4 align-middle text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <Link
-                            href={`${baseRoute}/view?id=${cust.id}`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#0b4da2] hover:bg-blue-50 transition-colors"
-                            title="View customer dossier"
-                          >
-                            <Eye size={15} />
-                          </Link>
-
-                          <Link
-                            href={`${baseRoute}/statement?id=${cust.id}`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-purple-50 transition-colors"
-                            title="View Financial Statement & Wallet"
-                          >
-                            <Wallet size={15} />
-                          </Link>
-
-                          <Link
-                            href={`${baseRoute}/create?id=${cust.id}`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                            title="Edit customer details"
-                          >
-                            <Edit2 size={15} />
-                          </Link>
-
-                          <button
-                            type="button"
-                            onClick={() => setDeleteConfirmId(cust.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer border-0 bg-transparent"
-                            title="Delete customer record"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
-              <Trash2 size={24} />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">Delete Customer Record</h3>
-            <p className="text-xs text-slate-500 mb-5">
-              Are you sure you want to delete this customer record? All target records and uploaded documents will be permanently removed.
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmId(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors border-0 bg-transparent cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(deleteConfirmId)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors border-0 cursor-pointer shadow-xs"
-              >
-                Yes, Delete
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Manage Cards & Priority Modal */}

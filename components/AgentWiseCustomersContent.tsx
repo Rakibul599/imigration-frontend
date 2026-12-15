@@ -155,10 +155,8 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           setSectors(secs);
           setCostRecords(costs || getStoredCompanyCosts());
 
-          // If no specific company was passed, default to first company if available
-          if (!queryCompanyId && finalComps.length > 0 && selectedCompanyId === 'ALL') {
-            setSelectedCompanyId(finalComps[0].id);
-          }
+          // Company stays on "All Employers" unless one was passed in the URL, so an agent's
+          // customers are not hidden just because they belong to a different company.
           // If no specific agent was passed, default to first agent if available
           if (!queryAgentId && agts.length > 0 && selectedAgentId === 'ALL') {
             setSelectedAgentId(String(agts[0].id));
@@ -325,6 +323,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
     let totalDeposit = 0;
     let totalPending = 0;
     let totalCost = 0;
+    let totalRefund = 0;
 
     const custIdSet = new Set(agentWiseCustomers.map((c) => String(c.id)));
 
@@ -333,6 +332,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
       totalTarget += bal.total_target;
       totalDeposit += bal.total_deposited;
       totalPending += bal.net_pending;
+      totalRefund += bal.total_refunded || 0;
     });
 
     costRecords.forEach((c) => {
@@ -341,17 +341,9 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
       }
     });
 
-    if (totalCost === 0 && selectedCompanyId !== 'ALL') {
-      costRecords.forEach((c) => {
-        if (c.company_id && String(c.company_id).toLowerCase() === selectedCompanyId.toLowerCase()) {
-          totalCost += Number(c.total_cost_amount) || 0;
-        }
-      });
-    }
-
     const totalRemaining = Math.max(0, totalTarget - totalDeposit);
-    const revenueBasis = totalTarget > 0 ? totalTarget : totalDeposit;
-    const totalProfit = Math.max(0, revenueBasis - totalCost);
+    // Same formula as the Foreign Customer Wallet: Deposit − Refund − Cost (negative = loss)
+    const totalProfit = totalDeposit - totalRefund - totalCost;
 
     return {
       totalCustomers: agentWiseCustomers.length,
@@ -360,9 +352,10 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
       totalPending,
       totalRemaining,
       totalCost,
+      totalRefund,
       totalProfit,
     };
-  }, [agentWiseCustomers, costRecords, selectedCompanyId]);
+  }, [agentWiseCustomers, costRecords]);
 
   // Compute live customer counts by status for selected Agent & Company
   const statusCounts = useMemo(() => {
@@ -929,11 +922,11 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-black text-[#0b4da2] font-mono">
+              <div className={`text-2xl font-black font-mono ${financialSummary.totalProfit < 0 ? 'text-rose-600' : 'text-[#0b4da2]'}`}>
                 RM {financialSummary.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Net retained profit margin
+                Deposit − Refund − Cost
               </div>
             </div>
           </div>
