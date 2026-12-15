@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
 import {
   ArrowDownCircle,
   ArrowLeft,
@@ -12,8 +13,10 @@ import {
   CreditCard,
   DollarSign,
   FileCheck,
+  FileSpreadsheet,
   Lock,
   Plus,
+  Printer,
   Receipt,
   ShieldAlert,
   Upload,
@@ -558,6 +561,187 @@ export default function CustomerDepositAmountView({
     setFormRemarks('');
   };
 
+  /** Deposit records shown in print / export: the selected customer's, or all visible ones. */
+  const reportRecords = useMemo(() => {
+    const list = selectedCustomerId
+      ? scopedRecords.filter((r) => String(r.customer_id) === String(selectedCustomerId))
+      : scopedRecords;
+    return [...list].sort((a, b) => String(b.deposit_date || '').localeCompare(String(a.deposit_date || '')));
+  }, [scopedRecords, selectedCustomerId]);
+
+  const formatRM = (value: number | string | undefined | null) =>
+    `RM ${(Number(value) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const escapeHtml = (value: unknown) =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const getReportRowCompany = (r: CustomerDepositAmountRecord) => {
+    if (r.company_name) return r.company_name;
+    const comp = companies.find((c) => String(c.id).toLowerCase() === String(r.company_id || '').toLowerCase());
+    return comp?.name || r.company_id || '—';
+  };
+
+  const handleExportExcel = () => {
+    if (reportRecords.length === 0) {
+      showToast('error', 'No deposit records to export.');
+      return;
+    }
+    const rows = reportRecords.map((r, idx) => ({
+      'SL': idx + 1,
+      'Deposit Date': r.deposit_date || '',
+      'Customer': r.customer_name || '',
+      'Passport No': r.passport_no || '',
+      'Company': getReportRowCompany(r),
+      'Program': r.program_name || '',
+      'Purpose': r.purpose || '',
+      'Payment Method': r.payment_method || '',
+      'Bank': r.bank_name || '',
+      'Reference No': r.receipt_no || '',
+      'Deposited By': r.deposited_by || '',
+      'Status': r.verification_status || '',
+      'Amount (RM)': Number(r.deposit_amount) || 0,
+      'Remarks': r.remarks || '',
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.sheet_add_aoa(
+      worksheet,
+      [
+        [],
+        ['Summary'],
+        ['Total Target Amount (RM)', kpiData.target],
+        ['Total Deposit Amount (RM)', kpiData.deposited],
+        ['Total Balanced Amount (RM)', kpiData.balanced],
+        ['Total Remaining Amount (RM)', kpiData.remaining],
+      ],
+      { origin: -1 }
+    );
+    worksheet['!cols'] = [
+      { wch: 5 }, { wch: 13 }, { wch: 24 }, { wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 22 },
+      { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 14 }, { wch: 28 },
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Deposits');
+    const namePart = selectedCustomer
+      ? selectedCustomer.full_name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '')
+      : 'all_customers';
+    XLSX.writeFile(workbook, `customer_deposits_${namePart}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const handlePrint = () => {
+    if (reportRecords.length === 0 && !selectedCustomer) {
+      showToast('error', 'No deposit records to print.');
+      return;
+    }
+    const printedOn = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const rowsHtml = reportRecords.length
+      ? reportRecords
+          .map(
+            (r, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(r.deposit_date)}</td>
+            ${selectedCustomer ? '' : `<td>${escapeHtml(r.customer_name)}</td>`}
+            <td>${escapeHtml(r.purpose)}</td>
+            <td>${escapeHtml(r.payment_method)}${r.bank_name ? `<br/><small>${escapeHtml(r.bank_name)}</small>` : ''}</td>
+            <td>${escapeHtml(r.receipt_no)}</td>
+            <td>${escapeHtml(r.verification_status)}</td>
+            <td class="num">${formatRM(r.deposit_amount)}</td>
+          </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="${selectedCustomer ? 7 : 8}" class="empty">No deposit records yet.</td></tr>`;
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Customer Deposit Report - ${escapeHtml(selectedCustomer?.full_name || 'All Customers')}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; font-size: 12px; }
+    h1 { font-size: 18px; margin: 0 0 4px; color: #0b4da2; }
+    .muted { color: #64748b; font-size: 11px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0b4da2; padding-bottom: 10px; margin-bottom: 14px; gap: 16px; }
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 14px; }
+    .info div span { color: #64748b; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
+    .kpi .label { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+    .kpi .value { font-size: 15px; font-weight: bold; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    td.empty { text-align: center; color: #64748b; padding: 16px; }
+    tfoot td { font-weight: bold; background: #f8fafc; }
+    @media print { body { margin: 10mm; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Customer Deposit Report</h1>
+      <div class="muted">Printed on ${printedOn}</div>
+    </div>
+    <div class="muted" style="text-align:right">${reportRecords.length} deposit record(s)</div>
+  </div>
+  ${
+    selectedCustomer
+      ? `<div class="info">
+    <div><span>Customer:</span> <strong>${escapeHtml(selectedCustomer.full_name)}</strong></div>
+    <div><span>Company:</span> <strong>${escapeHtml(companyInfo?.name || selectedCustomer.company_id || '—')}</strong></div>
+    <div><span>Passport No:</span> ${escapeHtml(selectedCustomer.passport_no || '—')}</div>
+    <div><span>Program:</span> ${escapeHtml(resolveCustomerProgramName(selectedCustomer) || '—')}</div>
+    <div><span>NID No:</span> ${escapeHtml(selectedCustomer.nid_no || '—')}</div>
+    <div><span>Sector:</span> ${escapeHtml(selectedCustomer.working_sector || '—')}</div>
+  </div>`
+      : `<div class="info"><div><span>Scope:</span> <strong>All customers</strong></div></div>`
+  }
+  <div class="kpis">
+    <div class="kpi"><div class="label">Total Target</div><div class="value">${formatRM(kpiData.target)}</div></div>
+    <div class="kpi"><div class="label">Total Deposit</div><div class="value" style="color:#047857">${formatRM(kpiData.deposited)}</div></div>
+    <div class="kpi"><div class="label">Total Balanced</div><div class="value">${formatRM(kpiData.balanced)}</div></div>
+    <div class="kpi"><div class="label">Total Remaining</div><div class="value" style="color:#b45309">${formatRM(kpiData.remaining)}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>SL</th>
+        <th>Date</th>
+        ${selectedCustomer ? '' : '<th>Customer</th>'}
+        <th>Purpose</th>
+        <th>Method / Bank</th>
+        <th>Reference</th>
+        <th>Status</th>
+        <th class="num">Amount</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="${selectedCustomer ? 6 : 7}" style="text-align:right">Total Deposited</td>
+        <td class="num">${formatRM(reportRecords.reduce((sum, r) => sum + (Number(r.deposit_amount) || 0), 0))}</td>
+      </tr>
+    </tfoot>
+  </table>
+  <script>window.onload = function () { window.print(); };</script>
+</body>
+</html>`;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('error', 'Please allow pop-ups to print the report.');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  };
+
   const customerSpecificHistoryCount = useMemo(() => {
     if (!selectedCustomerId) return scopedRecords.length;
     return scopedRecords.filter((r) => String(r.customer_id) === String(selectedCustomerId)).length;
@@ -660,6 +844,26 @@ export default function CustomerDepositAmountView({
               <Receipt size={14} />
               <span>Previous Payment History ({customerSpecificHistoryCount})</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors cursor-pointer"
+              title={selectedCustomer ? `Print deposit report for ${selectedCustomer.full_name}` : 'Print deposit report'}
+            >
+              <Printer size={14} className="text-[#0b4da2]" />
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 transition-colors cursor-pointer"
+              title="Export deposit records to Excel"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Export</span>
+            </button>
 
             <Link
               href={baseRoute}
