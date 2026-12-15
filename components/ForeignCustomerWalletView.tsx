@@ -71,7 +71,7 @@ import {
 } from '@/lib/customerFinanceStorage';
 import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 
-export type WalletCardKey = 'target' | 'deposit' | 'pending' | 'refund' | 'cost';
+export type WalletCardKey = 'target' | 'deposit' | 'pending' | 'refund' | 'cost' | 'profit';
 
 interface ForeignCustomerWalletViewProps {
   portalType: 'masteradmin' | 'employee' | 'superadmin';
@@ -356,7 +356,46 @@ export default function ForeignCustomerWalletView({
     return costs.filter((r) => customerIdSet.has(String(r.customer_id)));
   }, [costs, customerIdSet]);
 
-  // Totals for top 5 virtual pass cards
+  // Per-customer profit rows: Deposit − Refund − Cost
+  const profitRows = useMemo(() => {
+    const rows = new Map<string, any>();
+    const ensureRow = (rec: any) => {
+      const key = String(rec.customer_id);
+      if (!rows.has(key)) {
+        const cust = scopedCustomers.find((c) => String(c.id) === key);
+        rows.set(key, {
+          id: `profit_${key}`,
+          customer_id: rec.customer_id,
+          customer_name: cust?.full_name || rec.customer_name || `Customer #${key}`,
+          passport_no: cust?.passport_no || rec.passport_no,
+          nid_no: cust?.nid_no || rec.nid_no,
+          company_id: cust?.company_id || rec.company_id,
+          company_name: rec.company_name,
+          program_name: cust?.program_name || rec.program_name,
+          sector: cust?.working_sector || rec.working_sector || rec.sector,
+          deposit_total: 0,
+          refund_total: 0,
+          cost_total: 0,
+          profit_amount: 0,
+        });
+      }
+      return rows.get(key);
+    };
+    filteredDeposits.forEach((d) => {
+      ensureRow(d).deposit_total += Number(d.deposit_amount) || 0;
+    });
+    filteredRefunds.forEach((r) => {
+      ensureRow(r).refund_total += Number(r.refund_amount) || 0;
+    });
+    filteredCosts.forEach((c) => {
+      ensureRow(c).cost_total += Number(c.total_cost_amount) || 0;
+    });
+    return Array.from(rows.values())
+      .map((row) => ({ ...row, profit_amount: row.deposit_total - row.refund_total - row.cost_total }))
+      .sort((a, b) => b.profit_amount - a.profit_amount);
+  }, [filteredDeposits, filteredRefunds, filteredCosts, scopedCustomers]);
+
+  // Totals for top virtual pass cards
   const totals = useMemo(() => {
     const targetAmt = filteredTargets.reduce((sum, t) => sum + (Number(t.target_amount) || 0), 0);
     const depositAmt = filteredDeposits.reduce((sum, d) => sum + (Number(d.deposit_amount) || 0), 0);
@@ -370,6 +409,8 @@ export default function ForeignCustomerWalletView({
       pending: pendingAmt,
       refund: refundAmt,
       cost: costAmt,
+      // Profit = money kept (deposits − refunds) minus operational / company costs
+      profit: depositAmt - refundAmt - costAmt,
     };
   }, [filteredTargets, filteredDeposits, filteredPendings, filteredRefunds, filteredCosts]);
 
@@ -432,6 +473,19 @@ export default function ForeignCustomerWalletView({
       icon: FileSpreadsheet,
       colorGrad: 'from-[#831843] via-[#be185d] to-[#db2777]',
       borderRing: 'ring-pink-400 border-pink-400',
+      targetRoute: `${baseRoute}/company-cost`,
+    },
+    {
+      key: 'profit',
+      title: 'Total profit amount',
+      value: totals.profit,
+      subText: `${profitRows.length} Customers • Deposit − Refund − Cost`,
+      icon: TrendingUp,
+      colorGrad:
+        totals.profit < 0
+          ? 'from-[#7f1d1d] via-[#b91c1c] to-[#dc2626]'
+          : 'from-[#134e4a] via-[#0f766e] to-[#14b8a6]',
+      borderRing: totals.profit < 0 ? 'ring-red-400 border-red-400' : 'ring-teal-400 border-teal-400',
       targetRoute: `${baseRoute}/company-cost`,
     },
   ];
@@ -553,6 +607,7 @@ export default function ForeignCustomerWalletView({
     else if (selectedCard === 'pending') list = filteredPendings;
     else if (selectedCard === 'refund') list = filteredRefunds;
     else if (selectedCard === 'cost') list = filteredCosts;
+    else if (selectedCard === 'profit') list = profitRows;
 
     return list.filter((item) => {
       // 1. Search Query
@@ -591,6 +646,11 @@ export default function ForeignCustomerWalletView({
         if (sec !== targetSec && custSec !== targetSec) {
           return false;
         }
+      }
+
+      // Profit rows are per-customer totals with no single date, so year/date filters don't apply.
+      if (selectedCard === 'profit') {
+        return true;
       }
 
       // 4. Year Filter
@@ -638,6 +698,7 @@ export default function ForeignCustomerWalletView({
     filteredPendings,
     filteredRefunds,
     filteredCosts,
+    profitRows,
     searchTerm,
     selectedProgramFilter,
     selectedSectorFilter,
@@ -660,8 +721,16 @@ export default function ForeignCustomerWalletView({
       Company: r.company_name || '—',
       Program: r.program_name || '—',
       Sector: r.sector || '—',
+      ...(selectedCard === 'profit'
+        ? {
+            'Deposit (RM)': Number(r.deposit_total || 0).toFixed(2),
+            'Refund (RM)': Number(r.refund_total || 0).toFixed(2),
+            'Cost (RM)': Number(r.cost_total || 0).toFixed(2),
+          }
+        : {}),
       Amount: (
         Number(
+          r.profit_amount ||
           r.amount ||
             r.target_amount ||
             r.deposit_amount ||
@@ -1263,6 +1332,102 @@ export default function ForeignCustomerWalletView({
                   ))
                 )}
               </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 6. TOTAL PROFIT AMOUNT TABLE (per customer: Deposit − Refund − Cost) */}
+      {selectedCard === 'profit' && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <TrendingUp size={16} className="text-teal-600 shrink-0" />
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
+                Customer Profit Breakdown ({activeRecords.length})
+              </h3>
+            </div>
+            <span className="text-[11px] text-slate-500 font-medium">
+              Profit = Deposit − Refund − Cost
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
+                  <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
+                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[120px] text-right">Deposit (RM)</th>
+                  <th className="py-3 px-4 min-w-[120px] text-right">Refund (RM)</th>
+                  <th className="py-3 px-4 min-w-[120px] text-right">Cost (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Profit (RM)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {activeRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                      No customer profit data found matching your filters.
+                    </td>
+                  </tr>
+                ) : (
+                  activeRecords.map((row: any, idx) => (
+                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-4 text-center font-mono text-slate-400">{idx + 1}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900">{row.customer_name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">ID: {row.customer_id}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-700">
+                        {row.passport_no || row.nid_no || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 font-medium">
+                        {row.company_name || getCompanyName(row.company_id) || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-emerald-700">
+                        {Number(row.deposit_total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-purple-700">
+                        {Number(row.refund_total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-pink-700">
+                        {Number(row.cost_total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td
+                        className={`py-3 px-4 text-right font-mono font-bold ${
+                          row.profit_amount < 0 ? 'text-red-600' : 'text-teal-700'
+                        }`}
+                      >
+                        {Number(row.profit_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              {activeRecords.length > 0 && (
+                <tfoot>
+                  <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800">
+                    <td colSpan={4} className="py-3 px-4 text-right uppercase text-[11px] tracking-wider">
+                      Total
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-emerald-700">
+                      {activeRecords.reduce((sum: number, r: any) => sum + r.deposit_total, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-purple-700">
+                      {activeRecords.reduce((sum: number, r: any) => sum + r.refund_total, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-pink-700">
+                      {activeRecords.reduce((sum: number, r: any) => sum + r.cost_total, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-teal-800">
+                      {activeRecords.reduce((sum: number, r: any) => sum + r.profit_amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         </div>
