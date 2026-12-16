@@ -52,6 +52,7 @@ import {
   ServiceCard,
   getStoredServices,
   fetchServiceCards,
+  documentMatchesService,
 } from '@/lib/serviceStorage';
 import {
   ProgramRecord,
@@ -487,13 +488,23 @@ function DocumentDownloadContent() {
     if (!selectedServiceId || selectedServiceId === 'ALL' || selectedServiceId === 'document-download') {
       return null;
     }
-    return (
-      availableServices.find(
-        (s) =>
-          s.id.toLowerCase() === selectedServiceId.toLowerCase() ||
-          s.title.toLowerCase() === selectedServiceId.toLowerCase()
-      ) || null
+    const found = availableServices.find(
+      (s) =>
+        s.id.toLowerCase() === selectedServiceId.toLowerCase() ||
+        s.title.toLowerCase() === selectedServiceId.toLowerCase()
     );
+    if (found) return found;
+
+    // A newly created card may not be in this browser's cache yet: still scope the
+    // repository to that card id instead of falling back to every document.
+    const fallbackCard: ServiceCard = {
+      id: selectedServiceId,
+      title: selectedServiceId.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: '',
+      image: '/images/registration-document.svg',
+      is_core: false,
+    };
+    return fallbackCard;
   }, [selectedServiceId, availableServices]);
 
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
@@ -890,18 +901,7 @@ function DocumentDownloadContent() {
       if (Array.isArray(cust.documents)) {
         cust.documents.forEach((doc, idx) => {
           if (isFilteredByService && activeService) {
-            const targetId = activeService.id.toLowerCase().trim();
-            const targetTitle = activeService.title.toLowerCase().trim();
-            const docSvcId = (doc.service_id || '').toLowerCase().trim();
-            const docSvcName = (doc.service_name || '').toLowerCase().trim();
-
-            const matches =
-              (docSvcId && docSvcId === targetId) ||
-              (targetTitle && docSvcName && docSvcName === targetTitle) ||
-              (docSvcId && targetTitle && docSvcId === targetTitle) ||
-              (targetId && docSvcName && targetId === docSvcName) ||
-              (docSvcId && targetId && docSvcId.replace(/-/g, '') === targetId.replace(/-/g, '')) ||
-              (docSvcName && targetTitle && docSvcName.replace(/\s+/g, '') === targetTitle.replace(/\s+/g, ''));
+            const matches = documentMatchesService(doc, activeService, availableServices);
 
             if (!matches) {
               return; // Skip document if not tagged with this service card!

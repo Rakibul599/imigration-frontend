@@ -58,6 +58,17 @@ const ICON_PRESETS = [
   { label: 'Work / JIM Pass', url: '/images/work-information.svg' },
 ];
 
+
+/** Convert a card title (or typed slug) into a clean system slug, e.g. "Job Apply" -> "job-apply". */
+function slugifyTitle(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 export default function SuperAdminServicesPage() {
   const [services, setServices] = useState<ServiceCard[]>(() => {
     return typeof window !== 'undefined' ? getStoredServices() : [];
@@ -85,6 +96,8 @@ export default function SuperAdminServicesPage() {
     order_num: 1,
     zero_cost: false,
   });
+  // Slug follows the title until the admin edits the slug field manually
+  const [isSlugEdited, setIsSlugEdited] = useState(false);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -178,6 +191,7 @@ export default function SuperAdminServicesPage() {
       zero_cost: false,
     });
     setUploadedFileName('');
+    setIsSlugEdited(false);
     setEditingCard(null);
     setIsCreateModalOpen(true);
     setFeedback(null);
@@ -241,9 +255,7 @@ export default function SuperAdminServicesPage() {
         setFeedback({ type: 'success', message: `Service Card "${formData.title}" updated successfully!` });
       } else {
         // Create new card
-        const baseSlug = formData.slug.trim()
-          ? formData.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')
-          : formData.title.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        const baseSlug = slugifyTitle(formData.slug) || slugifyTitle(formData.title);
 
         const targetRank = Math.max(1, Math.min(services.length + 1, Number(formData.order_num) || (services.length + 1)));
 
@@ -1107,7 +1119,7 @@ export default function SuperAdminServicesPage() {
                         setFormData((prev) => ({
                           ...prev,
                           title: val,
-                          slug: !editingCard && !prev.slug ? val.toLowerCase().replace(/[^a-z0-9_-]/g, '-') : prev.slug,
+                          slug: !editingCard && !isSlugEdited ? slugifyTitle(val) : prev.slug,
                         }));
                       }}
                       placeholder="e.g. Police Clearance, Attestation"
@@ -1175,7 +1187,11 @@ export default function SuperAdminServicesPage() {
                     <input
                       type="text"
                       value={formData.slug}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setIsSlugEdited(val.trim() !== '');
+                        setFormData((prev) => ({ ...prev, slug: val }));
+                      }}
                       placeholder="e.g. police-clearance"
                       className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-mono outline-none"
                     />

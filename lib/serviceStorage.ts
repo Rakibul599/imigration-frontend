@@ -350,3 +350,40 @@ export function subscribeToServiceChanges(callback: () => void): () => void {
     window.removeEventListener('agency_services_updated', handleUpdate);
   };
 }
+
+/**
+ * Decide whether an uploaded document belongs to a service card.
+ * A document tagged with the id of an existing card belongs only to that card;
+ * the title/name fallbacks are used only for older documents whose tag does not
+ * match any current card id.
+ */
+export function documentMatchesService(
+  doc: { service_id?: string | null; service_name?: string | null },
+  service: Pick<ServiceCard, 'id' | 'title'>,
+  allServices: Pick<ServiceCard, 'id' | 'title'>[] = []
+): boolean {
+  const docSvcId = (doc.service_id || '').toLowerCase().trim();
+  const docSvcName = (doc.service_name || '').toLowerCase().trim();
+  const targetId = (service.id || '').toLowerCase().trim();
+  const targetTitle = (service.title || '').toLowerCase().trim();
+
+  if (!docSvcId && !docSvcName) return false;
+
+  if (docSvcId) {
+    if (docSvcId === targetId) return true;
+    const belongsToOtherCard = allServices.some(
+      (s) => (s.id || '').toLowerCase().trim() === docSvcId
+    );
+    if (belongsToOtherCard) return false;
+  }
+
+  const compactTitle = (value: string) => value.replace(/[\s_-]+/g, '');
+
+  return Boolean(
+    (docSvcName && docSvcName === targetTitle) ||
+      (docSvcId && docSvcId === targetTitle) ||
+      (docSvcName && docSvcName === targetId) ||
+      (docSvcId && compactTitle(docSvcId) === compactTitle(targetId)) ||
+      (docSvcName && compactTitle(docSvcName) === compactTitle(targetTitle))
+  );
+}

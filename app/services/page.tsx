@@ -47,6 +47,7 @@ import {
   getStoredServices,
   fetchServiceCards,
   subscribeToServiceChanges,
+  documentMatchesService,
 } from '@/lib/serviceStorage';
 import {
   ProgramRecord,
@@ -775,20 +776,8 @@ function ServicesContent() {
           // 2. Filter by Year
           if (!matchesYear(cust, doc, selectedYear)) return;
 
-          const docSvcId = (doc.service_id || '').toLowerCase().trim();
-          const docSvcName = (doc.service_name || '').toLowerCase().trim();
-
           serviceList.forEach((s) => {
-            const targetId = s.id.toLowerCase().trim();
-            const targetTitle = s.title.toLowerCase().trim();
-
-            const isMatch =
-              (docSvcId && docSvcId === targetId) ||
-              (targetTitle && docSvcName && docSvcName === targetTitle) ||
-              (docSvcId && targetTitle && docSvcId === targetTitle) ||
-              (targetId && docSvcName && targetId === docSvcName) ||
-              (docSvcId && targetId && docSvcId.replace(/-/g, '') === targetId.replace(/-/g, '')) ||
-              (docSvcName && targetTitle && docSvcName.replace(/\s+/g, '') === targetTitle.replace(/\s+/g, ''));
+            const isMatch = documentMatchesService(doc, s, serviceList);
 
             if (isMatch) {
               counts[s.id] = (counts[s.id] || 0) + 1;
@@ -819,10 +808,7 @@ function ServicesContent() {
           // 2. Filter by Year
           if (!matchesYear(cust, d, selectedYear)) return;
 
-          const isMatch =
-            d.service_id === selectedServiceModal.id ||
-            (d.service_name &&
-              d.service_name.toLowerCase() === selectedServiceModal.title.toLowerCase());
+          const isMatch = documentMatchesService(d, selectedServiceModal, serviceList);
 
           if (isMatch) {
             const matchesSearch =
