@@ -465,12 +465,17 @@ export default function MasterAdminLayout({
                 icon: Wallet,
               },
               {
-                name: 'Customer Deposit',
+                name: 'Customer Deposit Amount',
                 href: '/masteradmin/customers/deposit-amount',
                 icon: DollarSign,
               },
               {
-                name: 'Customer Refund',
+                name: 'Customer Cost Amount',
+                href: '/masteradmin/customers/company-cost',
+                icon: FileSpreadsheet,
+              },
+              {
+                name: 'Customer Refund Amount',
                 href: '/masteradmin/customers/refund-amount',
                 icon: RotateCcw,
               },

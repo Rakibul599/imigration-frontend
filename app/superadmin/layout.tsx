@@ -541,12 +541,17 @@ export default function SuperAdminLayout({
                 icon: Wallet,
               },
               {
-                name: 'Customer Deposit',
+                name: 'Customer Deposit Amount',
                 href: '/superadmin/customers/deposit-amount',
                 icon: DollarSign,
               },
               {
-                name: 'Customer Refund',
+                name: 'Customer Cost Amount',
+                href: '/superadmin/customers/company-cost',
+                icon: FileSpreadsheet,
+              },
+              {
+                name: 'Customer Refund Amount',
                 href: '/superadmin/customers/refund-amount',
                 icon: RotateCcw,
               },
