@@ -10,7 +10,6 @@ import {
   Building2,
   CheckCircle2,
   Clock,
-  CreditCard,
   DollarSign,
   FileCheck,
   FileSpreadsheet,
@@ -19,6 +18,7 @@ import {
   Printer,
   Receipt,
   ShieldAlert,
+  TrendingUp,
   Upload,
   Users,
   X,
@@ -42,8 +42,13 @@ import {
   getCustomerFinanceBalance,
   CustomerFinanceBalance,
   getStoredCustomerTargets,
-  getStoredCustomerPendings,
   getFileUrl,
+  CustomerRefundAmountRecord,
+  CustomerCompanyCostRecord,
+  getStoredCustomerRefunds,
+  getStoredCompanyCosts,
+  fetchCustomerRefunds,
+  fetchCustomerCompanyCosts,
 } from '@/lib/customerFinanceStorage';
 import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 import { AgentRecord, fetchAgents, getStoredAgents } from '@/lib/agentStorage';
@@ -113,6 +118,25 @@ export default function CustomerDepositAmountView({
     type: 'success' | 'info' | 'error';
     message: string;
   } | null>(null);
+
+  // Refunds and costs are needed for the Total Profit card (Deposit − Refund − Cost)
+  const [refundRecords, setRefundRecords] = useState<CustomerRefundAmountRecord[]>([]);
+  const [costRecords, setCostRecords] = useState<CustomerCompanyCostRecord[]>([]);
+
+  useEffect(() => {
+    setRefundRecords(getStoredCustomerRefunds());
+    setCostRecords(getStoredCompanyCosts());
+    fetchCustomerRefunds()
+      .then((list) => {
+        if (Array.isArray(list)) setRefundRecords(list);
+      })
+      .catch(() => {});
+    fetchCustomerCompanyCosts()
+      .then((list) => {
+        if (Array.isArray(list)) setCostRecords(list);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const user =
@@ -407,33 +431,59 @@ export default function CustomerDepositAmountView({
 
   // Overall financial totals (scoped for non-superadmin)
   const overallTotals = useMemo(() => {
-    const allTargets = getStoredCustomerTargets()
-      .filter((t) => portalType === 'superadmin' || assignedList.includes('*') || customerIdSet.has(String(t.customer_id)))
-      .reduce((acc, t) => acc + (Number(t.target_amount) || 0), 0);
+    const inScope = (customerId: number | string) =>
+      portalType === 'superadmin' || assignedList.includes('*') || customerIdSet.has(String(customerId));
+    const scopedTargets = getStoredCustomerTargets().filter((t) => inScope(t.customer_id));
+    const allTargets = scopedTargets.reduce((acc, t) => acc + (Number(t.target_amount) || 0), 0);
     const allDeposits = scopedRecords.reduce((acc, r) => acc + (Number(r.deposit_amount) || 0), 0);
-    const allPendings = getStoredCustomerPendings()
-      .filter((p) => portalType === 'superadmin' || assignedList.includes('*') || customerIdSet.has(String(p.customer_id)))
-      .reduce((acc, p) => acc + (Number(p.pending_amount) || 0), 0);
+
+    // Remaining is worked out per customer (target − deposit, never below 0) and then added up,
+    // exactly like the backend pending records. A deposit from a customer without a target
+    // cannot reduce another customer's due amount.
+    const balanceByCustomer = new Map<string, number>();
+    scopedTargets.forEach((t) => {
+      const key = String(t.customer_id);
+      balanceByCustomer.set(key, (balanceByCustomer.get(key) || 0) + (Number(t.target_amount) || 0));
+    });
+    scopedRecords.forEach((r) => {
+      const key = String(r.customer_id);
+      balanceByCustomer.set(key, (balanceByCustomer.get(key) || 0) - (Number(r.deposit_amount) || 0));
+    });
+    const allRemaining = Array.from(balanceByCustomer.values()).reduce((acc, balance) => acc + Math.max(0, balance), 0);
+    const allRefunds = refundRecords
+      .filter((r) => inScope(r.customer_id))
+      .reduce((acc, r) => acc + (Number(r.refund_amount) || 0), 0);
+    const allCosts = costRecords
+      .filter((c) => inScope(c.customer_id))
+      .reduce((acc, c) => acc + (Number(c.total_cost_amount) || 0), 0);
     return {
       target: allTargets,
       deposited: allDeposits,
-      balanced: allDeposits,
-      remaining: allPendings > 0 ? allPendings : Math.max(0, allTargets - allDeposits),
+      // Same formula as the Foreign Customer Wallet: Deposit − Refund − Cost
+      profit: allDeposits - allRefunds - allCosts,
+      remaining: allRemaining,
     };
-  }, [scopedRecords, portalType, assignedList, customerIdSet]);
+  }, [scopedRecords, portalType, assignedList, customerIdSet, refundRecords, costRecords]);
 
   // Top 4 KPI values (either for selected customer or all)
   const kpiData = useMemo(() => {
     if (customerBalance && selectedCustomer) {
+      const customerKey = String(selectedCustomer.id);
+      const customerRefunds = refundRecords
+        .filter((r) => String(r.customer_id) === customerKey)
+        .reduce((acc, r) => acc + (Number(r.refund_amount) || 0), 0);
+      const customerCosts = costRecords
+        .filter((c) => String(c.customer_id) === customerKey)
+        .reduce((acc, c) => acc + (Number(c.total_cost_amount) || 0), 0);
       return {
         target: customerBalance.total_target,
         deposited: customerBalance.total_deposited,
-        balanced: customerBalance.total_deposited,
+        profit: customerBalance.total_deposited - customerRefunds - customerCosts,
         remaining: customerBalance.net_pending,
       };
     }
     return overallTotals;
-  }, [customerBalance, selectedCustomer, overallTotals]);
+  }, [customerBalance, selectedCustomer, overallTotals, refundRecords, costRecords]);
 
   // Deposit calculation preview during typing
   const depositCalculationPreview = useMemo(() => {
@@ -614,8 +664,8 @@ export default function CustomerDepositAmountView({
         ['Summary'],
         ['Total Target Amount (RM)', kpiData.target],
         ['Total Deposit Amount (RM)', kpiData.deposited],
-        ['Total Balanced Amount (RM)', kpiData.balanced],
         ['Total Remaining Amount (RM)', kpiData.remaining],
+        ['Total Profit (RM)', kpiData.profit],
       ],
       { origin: -1 }
     );
@@ -704,8 +754,8 @@ export default function CustomerDepositAmountView({
   <div class="kpis">
     <div class="kpi"><div class="label">Total Target</div><div class="value">${formatRM(kpiData.target)}</div></div>
     <div class="kpi"><div class="label">Total Deposit</div><div class="value" style="color:#047857">${formatRM(kpiData.deposited)}</div></div>
-    <div class="kpi"><div class="label">Total Balanced</div><div class="value">${formatRM(kpiData.balanced)}</div></div>
     <div class="kpi"><div class="label">Total Remaining</div><div class="value" style="color:#b45309">${formatRM(kpiData.remaining)}</div></div>
+    <div class="kpi"><div class="label">Total Profit</div><div class="value" style="color:${kpiData.profit < 0 ? '#e11d48' : '#0b4da2'}">${formatRM(kpiData.profit)}</div></div>
   </div>
   <table>
     <thead>
@@ -938,7 +988,7 @@ export default function CustomerDepositAmountView({
         )}
       </div>
 
-      {/* 2. TOP 4 KPI CARDS: Total Target, Total Deposit, Total Balanced, Total Remaining */}
+      {/* 2. TOP 4 KPI CARDS: Total Target, Total Deposit, Total Remaining, Total Profit */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Target Amount */}
         <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
@@ -972,23 +1022,7 @@ export default function CustomerDepositAmountView({
           </div>
         </div>
 
-        {/* Card 3: Total Balanced Amount */}
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 border border-indigo-100">
-            <CreditCard size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Balanced Amount
-            </span>
-            <div className="text-2xl font-black text-indigo-900 mt-0.5 font-mono">
-              RM {kpiData.balanced.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </div>
-            <div className="text-[10px] text-indigo-600 font-medium">Settled ledger balance</div>
-          </div>
-        </div>
-
-        {/* Card 4: Total Remaining Amount */}
+        {/* Card 3: Total Remaining Amount */}
         <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
             <Clock size={24} />
@@ -1001,6 +1035,22 @@ export default function CustomerDepositAmountView({
               RM {kpiData.remaining.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
             <div className="text-[10px] text-amber-600 font-medium">Pending dues left</div>
+          </div>
+        </div>
+
+        {/* Card 4: Total Profit (Deposit − Refund − Cost) */}
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+          <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${kpiData.profit < 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-indigo-50 text-indigo-600 border-indigo-100'}`}>
+            <TrendingUp size={24} />
+          </div>
+          <div>
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Total Profit
+            </span>
+            <div className={`text-2xl font-black mt-0.5 font-mono ${kpiData.profit < 0 ? 'text-rose-600' : 'text-indigo-900'}`}>
+              RM {kpiData.profit.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </div>
+            <div className={`text-[10px] font-medium ${kpiData.profit < 0 ? 'text-rose-600' : 'text-indigo-600'}`}>Deposit − Refund − Cost</div>
           </div>
         </div>
       </div>

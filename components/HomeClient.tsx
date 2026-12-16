@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import VideoGallerySection from '@/components/VideoGallerySection';
 import Theme2Hero from '@/components/Theme2Hero';
 import {
   ThemeSettings,
@@ -236,6 +237,9 @@ export default function HomeClient({ initialTheme }: HomeClientProps) {
           </a>
         </div>
       </section>
+
+      {/* ACCO Videos gallery (added below the existing sections, nothing above changed) */}
+      <VideoGallerySection />
 
       <Footer />
     </main>
