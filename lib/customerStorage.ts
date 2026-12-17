@@ -10,6 +10,7 @@ export interface CustomerDocument {
   dataUrl?: string;
   service_id?: string;
   service_name?: string;
+  uploaded_at?: string; // ISO time the file was uploaded
 }
 
 export interface CustomerRecord {

@@ -3,9 +3,12 @@
 import { Suspense, useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import * as XLSX from 'xlsx-js-style';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   DollarSign,
   Download,
@@ -277,6 +280,54 @@ function PaymentHistoryContent({
     filterDateFrom,
     filterDateTo,
   ]);
+
+  // Ledger pagination: 10 records per page
+  const HISTORY_PAGE_SIZE = 10;
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyTotalPages = Math.max(1, Math.ceil(filteredRecords.length / HISTORY_PAGE_SIZE));
+  const historyCurrentPage = Math.min(historyPage, historyTotalPages);
+  const pagedRecords = filteredRecords.slice(
+    (historyCurrentPage - 1) * HISTORY_PAGE_SIZE,
+    historyCurrentPage * HISTORY_PAGE_SIZE
+  );
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [searchTerm, filterCustomer, filterStatus, filterMethod, filterBank, filterDateFrom, filterDateTo]);
+
+  const handleExportHistory = () => {
+    if (filteredRecords.length === 0) {
+      alert('No payment history to export.');
+      return;
+    }
+    const total = filteredRecords.reduce((acc, r) => acc + (Number(r.deposit_amount) || 0), 0);
+    const rows: Record<string, string | number>[] = filteredRecords.map((r, idx) => ({
+      SL: idx + 1,
+      'Deposit Date': r.deposit_date || '—',
+      'Receipt / Ref No': r.receipt_no || '—',
+      'Customer Name': r.customer_name,
+      'Passport / NID': r.passport_no || r.nid_no || '—',
+      'Phone No': customers.find((c) => String(c.id) === String(r.customer_id))?.phone || '—',
+      Company:
+        r.company_name ||
+        companies.find((c) => String(c.id).toLowerCase() === String(r.company_id || '').toLowerCase())?.name ||
+        r.company_id ||
+        'Individual',
+      'Bank Name': r.bank_name || '—',
+      'Deposited By': r.deposited_by || '—',
+      'Payment Purpose': r.purpose || '—',
+      Method: r.payment_method || '—',
+      'Amount (RM)': Number(r.deposit_amount || 0).toFixed(2),
+      Status:
+        r.verification_status === 'Pending Verification' || r.verification_status === 'Payment Pending'
+          ? 'Payment Pending'
+          : 'Payment Success',
+    }));
+    rows.push({ SL: '', Method: 'TOTAL', 'Amount (RM)': total.toFixed(2) });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Deposit History');
+    XLSX.writeFile(wb, `customer_deposit_history_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
 
   // Statistics for the filtered records
   const totalAmountFiltered = filteredRecords.reduce(
@@ -613,9 +664,14 @@ function PaymentHistoryContent({
               Payment Records Ledger ({filteredRecords.length})
             </span>
           </div>
-          <span className="text-[11px] text-slate-500">
-            Click table slip icons to download or view bank vouchers
-          </span>
+          <button
+            type="button"
+            onClick={handleExportHistory}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer transition-colors"
+          >
+            <Download size={13} />
+            <span>Export Excel</span>
+          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -646,7 +702,7 @@ function PaymentHistoryContent({
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((r) => {
+                pagedRecords.map((r) => {
                   const isSuccess =
                     r.verification_status === 'Payment Success' ||
                     r.verification_status === 'Verified' ||
@@ -766,6 +822,38 @@ function PaymentHistoryContent({
             </tbody>
           </table>
         </div>
+
+        {filteredRecords.length > HISTORY_PAGE_SIZE && (
+          <div className="p-4 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600">
+            <span>
+              Showing {(historyCurrentPage - 1) * HISTORY_PAGE_SIZE + 1}–
+              {Math.min(historyCurrentPage * HISTORY_PAGE_SIZE, filteredRecords.length)} of {filteredRecords.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setHistoryPage(historyCurrentPage - 1)}
+                disabled={historyCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span className="px-2 font-semibold">
+                Page {historyCurrentPage} / {historyTotalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHistoryPage(historyCurrentPage + 1)}
+                disabled={historyCurrentPage === historyTotalPages}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next page"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}

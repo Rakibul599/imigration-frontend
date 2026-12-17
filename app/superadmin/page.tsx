@@ -41,7 +41,7 @@ const DEFAULT_DASHBOARD_CARDS: PageStatCardConfig[] = [
   { id: 'reg_companies', title: 'Registered Companies', subtitle: 'Active registered employers • View Directory →', icon: 'Building2', order_num: 1 },
   { id: 'total_workers', title: 'Total Foreign Workers', subtitle: 'Foreign worker permits allocated', icon: 'Users', order_num: 2 },
   { id: 'active_sectors', title: 'Active Sectors', subtitle: 'Approved economic sectors', icon: 'Briefcase', order_num: 3 },
-  { id: 'system_health', title: 'System Health', subtitle: 'Laravel 11 REST API operational', icon: 'ShieldCheck', order_num: 4 },
+  { id: 'system_health', title: 'System Health', subtitle: 'All systems operational', icon: 'ShieldCheck', order_num: 4 },
 ];
 
 export type DashboardTabId = 'overview' | 'companies' | string;
@@ -202,7 +202,7 @@ export default function SuperAdminDashboard() {
                 Central Management Panel
               </h1>
               <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed m-0 mb-6">
-                Authorized administrative gateway for managing employer records, foreign worker permits, and verified company directory. Integrated with Laravel 11 Backend &amp; MySQL.
+                Authorized administrative gateway for managing employer records, foreign worker permits, and verified company directory.
               </p>
               <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
                 <button
@@ -364,7 +364,7 @@ export default function SuperAdminDashboard() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 m-0">Recent Companies in Directory</h2>
                 <p className="text-xs text-slate-500 m-0">
-                  Latest employer entities synchronized from Laravel MySQL database.
+                  Latest registered employer companies.
                 </p>
               </div>
               <button

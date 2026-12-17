@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import CustomerDocumentsTable from '@/components/CustomerDocumentsTable';
 import {
   FileText,
   Upload,
@@ -23,6 +24,8 @@ import {
   X,
   ExternalLink,
   ShieldAlert,
+  History,
+  Loader2,
 } from 'lucide-react';
 import Select2Search, { Select2Option } from '@/components/Select2Search';
 import { getCurrentUser, getMasterAdminUser, AuthUser } from '@/lib/auth';
@@ -51,6 +54,7 @@ export default function CustomerDocumentUploadView({
   baseRoute,
 }: CustomerDocumentUploadViewProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
@@ -199,192 +203,13 @@ export default function CustomerDocumentUploadView({
     });
   };
 
-  // Add Document row
-  const handleAddDocumentRow = () => {
-    setDocuments((prev) => [
-      ...prev,
-      {
-        name: '',
-        issue_date: '',
-        expire_date: '',
-        url: '',
-        dataUrl: '',
-        size: '',
-        type: 'application/pdf',
-        service_id: '',
-        service_name: '',
-      },
-    ]);
-  };
+  const documentsPageRoute = (pathname || '').replace(/\/$/, '');
 
-  // Field change
-  const handleDocumentFieldChange = (
-    index: number,
-    field: keyof CustomerDocument,
-    value: string
-  ) => {
-    setDocuments((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: value };
-      return copy;
-    });
-  };
-
-  // Service change
-  const handleDocumentServiceChange = (index: number, serviceId: string) => {
-    const matched = availableServices.find((s) => s.id === serviceId);
-    setDocuments((prev) => {
-      const copy = [...prev];
-      copy[index] = {
-        ...copy[index],
-        service_id: serviceId,
-        service_name: matched ? matched.title : '',
-      };
-      return copy;
-    });
-  };
-
-  // File upload change
-  const handleDocumentFileChange = async (index: number, file: File) => {
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      const sizeStr =
-        file.size < 1024 * 1024
-          ? `${Math.round(file.size / 1024)} KB`
-          : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-
-      setDocuments((prev) => {
-        const copy = [...prev];
-        copy[index] = {
-          ...copy[index],
-          url: dataUrl,
-          dataUrl,
-          size: sizeStr,
-          type: file.type || 'application/pdf',
-          name: copy[index].name || file.name.replace(/\.[^/.]+$/, ''),
-        };
-        return copy;
-      });
-    } catch {
-      showNotification('error', 'Failed to read document attachment.');
-    }
-  };
-
-  // Remove row
-  const handleRemoveDocumentRow = (index: number) => {
-    setDocuments((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  // Download document attachment
-  const handleDownload = async (doc: CustomerDocument) => {
-    const fileUrl = getFileUrl(doc.url || doc.dataUrl);
-    if (!fileUrl) return;
-
-    let ext = 'pdf';
-    if (doc.type) {
-      if (doc.type.includes('png')) ext = 'png';
-      else if (doc.type.includes('jpeg') || doc.type.includes('jpg')) ext = 'jpg';
-      else if (doc.type.includes('word') || doc.type.includes('doc')) ext = 'docx';
-    } else if (fileUrl.startsWith('data:image/png')) {
-      ext = 'png';
-    } else if (fileUrl.startsWith('data:image/jpeg')) {
-      ext = 'jpg';
-    }
-    const cleanDocName = doc.name ? doc.name.trim().replace(/[^a-zA-Z0-9_\-\s]/g, '') : 'document';
-    const customerPrefix = selectedCustomer ? `${selectedCustomer.full_name.trim().replace(/[^a-zA-Z0-9_\-\s]/g, '')}_` : '';
-    const filename = `${customerPrefix}${cleanDocName}.${ext}`;
-
-    if (fileUrl.startsWith('data:') || fileUrl.startsWith('blob:')) {
-      const a = document.createElement('a');
-      a.href = fileUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      return;
-    }
-
-    try {
-      const res = await fetch(fileUrl);
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      const a = document.createElement('a');
-      a.href = fileUrl;
-      a.target = '_blank';
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-  };
-
-  // Save documents for selected customer
-  const handleSaveDocuments = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedCustomerId || !selectedCustomer) {
-      showNotification('error', 'Please select a customer first.');
-      return;
-    }
-
-    // Validate that document rows have names
-    for (let i = 0; i < documents.length; i++) {
-      if (!documents[i].name.trim() && !documents[i].url && !documents[i].dataUrl) {
-        showNotification('error', `Document #${i + 1} must have a name or an uploaded attachment.`);
-        return;
-      }
-    }
-
-    setIsSaving(true);
-    try {
-      // Clean documents before saving
-      const cleanedDocs: CustomerDocument[] = documents.map((d) => ({
-        name: d.name.trim() || 'Official Document',
-        issue_date: d.issue_date || undefined,
-        expire_date: d.expire_date || undefined,
-        url: d.url || d.dataUrl || undefined,
-        dataUrl: d.dataUrl || d.url || undefined,
-        size: d.size || undefined,
-        type: d.type || undefined,
-        service_id: d.service_id || undefined,
-        service_name: d.service_name || undefined,
-      }));
-
-      const updated = await updateCustomer(selectedCustomer.id, {
-        documents: cleanedDocs,
-      });
-
-      const updatedDocs = (updated && Array.isArray(updated.documents)) ? updated.documents : cleanedDocs;
-
-      // Update local state in customer list
-      setCustomers((prev) =>
-        prev.map((c) =>
-          String(c.id) === String(selectedCustomer.id)
-            ? { ...c, documents: updatedDocs }
-            : c
-        )
-      );
-
-      setDocuments(updatedDocs);
-
-      showNotification(
-        'success',
-        `Successfully saved ${updatedDocs.length} documents for "${selectedCustomer.full_name}".`
-      );
-    } catch (err) {
-      console.error('Failed to save documents:', err);
-      showNotification('error', 'Failed to save customer documents. Please try again.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  // The selected customer with the documents currently shown (kept in sync after uploads)
+  const selectedCustomerWithDocs = useMemo(
+    () => (selectedCustomer ? [{ ...selectedCustomer, documents }] : []),
+    [selectedCustomer, documents]
+  );
 
   if (portalType === 'employee' && currentUser && currentUser.module_permissions?.customers?.documents === false) {
     return (
@@ -557,218 +382,38 @@ export default function CustomerDocumentUploadView({
         )}
       </div>
 
-      {/* DOCUMENTS UPLOAD CARD: Only shown when customer is selected */}
+      {/* SELECTED CUSTOMER'S DOCUMENTS: read-only (download / view), new files via "Add Document" */}
       {selectedCustomer && (
-        <form onSubmit={handleSaveDocuments} className="space-y-6 animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                  <FileText size={15} className="text-[#0b4da2]" />
-                  <span>Upload Documents (Passports, NID, Visa, Medical &amp; Certs)</span>
-                </div>
-                <p className="text-[11px] text-slate-500 m-0 mt-0.5">
-                  Attach customer records with document name, date of issue, date of expire, and file attachment.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddDocumentRow}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0b4da2] hover:text-[#072a6b] bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl border border-blue-200 transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+        <CustomerDocumentsTable
+          customers={selectedCustomerWithDocs}
+          companies={companies}
+          services={availableServices}
+          title={`${selectedCustomer.full_name}'s Documents`}
+          subtitle="Uploaded files can be viewed and downloaded here. Use Add Document to upload new ones."
+          pageSize={5}
+          singleCustomer
+          emptyText="No documents uploaded for this customer yet."
+          headerActions={
+            <>
+              <Link
+                href={`${documentsPageRoute}/add?customerId=${selectedCustomer.id}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
               >
                 <Plus size={14} />
-                <span>Add Document Attachment</span>
-              </button>
-            </div>
-
-            {documents.length === 0 ? (
-              <div className="border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 bg-slate-50/50">
-                <FileText size={32} className="mx-auto text-slate-300 mb-2" />
-                <p className="text-xs font-semibold text-slate-600 m-0">
-                  No document attachments uploaded for this worker yet.
-                </p>
-                <p className="text-[11px] text-slate-400 mt-1 mb-3">
-                  Upload passport copy, national ID, visa, work permit, medical reports, or certificates.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleAddDocumentRow}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083a7c] px-3.5 py-2 rounded-xl border-0 transition-colors cursor-pointer shadow-xs"
-                >
-                  <Plus size={13} />
-                  <span>Add First Document</span>
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {documents.map((doc, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition-all"
-                  >
-                    {/* Top Row: Document # badge & Delete button */}
-                    <div className="flex items-center justify-between mb-3 border-b border-slate-200/80 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0b4da2] text-[10px] font-bold flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-bold text-slate-800">
-                          {doc.name ? doc.name : `Document #${idx + 1}`}
-                        </span>
-                        {doc.size && (
-                          <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                            {doc.size}
-                          </span>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveDocumentRow(idx)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer border-0 bg-transparent"
-                        title="Remove this document"
-                      >
-                        <Trash2 size={13} />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-                      {/* 1. Document Name */}
-                      <div className="lg:col-span-3">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Document Name <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={doc.name}
-                          onChange={(e) => handleDocumentFieldChange(idx, 'name', e.target.value)}
-                          placeholder="e.g. Passport Copy, Calling Visa"
-                          className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 font-medium focus:outline-hidden focus:border-[#0b4da2]"
-                        />
-                      </div>
-
-                      {/* 2. Select Service Card */}
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Service Card
-                        </label>
-                        <select
-                          value={doc.service_id || ''}
-                          onChange={(e) => handleDocumentServiceChange(idx, e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900 font-medium focus:outline-hidden focus:border-[#0b4da2]"
-                        >
-                          <option value="">General Document</option>
-                          {selectableServices.map((svc) => (
-                            <option key={svc.id} value={svc.id}>
-                              {svc.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* 3. Date of Issue */}
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Date of Issue
-                        </label>
-                        <input
-                          type="date"
-                          value={doc.issue_date || ''}
-                          onChange={(e) => handleDocumentFieldChange(idx, 'issue_date', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:outline-hidden focus:border-[#0b4da2]"
-                        />
-                      </div>
-
-                      {/* 4. Date of Expire */}
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Date of Expire
-                        </label>
-                        <input
-                          type="date"
-                          value={doc.expire_date || ''}
-                          onChange={(e) => handleDocumentFieldChange(idx, 'expire_date', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:outline-hidden focus:border-[#0b4da2]"
-                        />
-                      </div>
-
-                      {/* 5. Attachment & Action Buttons */}
-                      <div className="lg:col-span-3">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Attachment File
-                        </label>
-                        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                          {/* Upload / Replace Button */}
-                          <label className="inline-flex items-center gap-1 px-2.5 py-2 bg-white border border-slate-300 hover:border-[#0b4da2] text-slate-700 hover:text-[#0b4da2] text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0 shadow-2xs">
-                            <Upload size={12} />
-                            <span>{doc.url || doc.dataUrl ? 'Replace' : 'Upload'}</span>
-                            <input
-                              type="file"
-                              className="hidden"
-                              accept="image/*,.pdf,.doc,.docx"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleDocumentFileChange(idx, f);
-                              }}
-                            />
-                          </label>
-
-                          {/* Download Button (Only visible when attachment exists) */}
-                          {(doc.url || doc.dataUrl) && (
-                            <button
-                              type="button"
-                              onClick={() => handleDownload(doc)}
-                              className="p-2 bg-white border border-slate-300 hover:border-emerald-600 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-lg transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center shadow-2xs"
-                              title="Download Attachment"
-                            >
-                              <Download size={13} className="text-emerald-600" />
-                            </button>
-                          )}
-
-                          {/* View File Link (Only visible when attachment exists) */}
-                          {doc.url || doc.dataUrl ? (
-                            <a
-                              href={getFileUrl(doc.url || doc.dataUrl)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0b4da2] text-xs font-semibold rounded-lg transition-colors no-underline shrink-0 shadow-2xs"
-                              title="Click to view file in new tab"
-                            >
-                              <Eye size={12} />
-                              <span>View</span>
-                            </a>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 italic px-1">No file</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Bottom Submit Action */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100 flex-wrap gap-3">
-              <div className="text-xs text-slate-500">
-                Saving for: <strong className="text-slate-800">{selectedCustomer.full_name}</strong> &bull; Total Documents: <span className="font-mono font-bold text-blue-700">{documents.length}</span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="inline-flex items-center gap-2 bg-[#0b4da2] hover:bg-[#072d62] text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-xs transition-colors cursor-pointer border-0 disabled:opacity-50"
+                <span>Add Document</span>
+              </Link>
+              <Link
+                href={`${documentsPageRoute}/history?customerId=${selectedCustomer.id}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 no-underline transition-colors"
               >
-                <Save size={15} />
-                <span>{isSaving ? 'Saving Documents...' : 'Save Customer Documents'}</span>
-              </button>
-            </div>
-          </div>
-        </form>
+                <History size={13} />
+                <span>History</span>
+              </Link>
+            </>
+          }
+        />
       )}
+
     </div>
   );
 }

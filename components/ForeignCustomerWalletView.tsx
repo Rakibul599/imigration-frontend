@@ -396,6 +396,56 @@ export default function ForeignCustomerWalletView({
       .sort((a, b) => b.profit_amount - a.profit_amount);
   }, [filteredDeposits, filteredRefunds, filteredCosts, scopedCustomers]);
 
+  // Per-customer lookups used by the wallet tables (phone, status, target / deposit / unpaid)
+  const customerById = useMemo(() => {
+    const map = new Map<string, CustomerRecord>();
+    customers.forEach((c) => map.set(String(c.id), c));
+    return map;
+  }, [customers]);
+
+  const customerBalances = useMemo(() => {
+    const map = new Map<string, { target: number; deposit: number; unpaid: number }>();
+    const ensure = (id: string | number) => {
+      const key = String(id);
+      if (!map.has(key)) map.set(key, { target: 0, deposit: 0, unpaid: 0 });
+      return map.get(key)!;
+    };
+    filteredTargets.forEach((t) => {
+      ensure(t.customer_id).target += Number(t.target_amount) || 0;
+    });
+    filteredDeposits.forEach((d) => {
+      ensure(d.customer_id).deposit += Number(d.deposit_amount) || 0;
+    });
+    map.forEach((b) => {
+      b.unpaid = Math.max(0, b.target - b.deposit);
+    });
+    return map;
+  }, [filteredTargets, filteredDeposits]);
+
+  const getCustomerBalance = (customerId: string | number) =>
+    customerBalances.get(String(customerId)) || { target: 0, deposit: 0, unpaid: 0 };
+
+  const getCustomerPhone = (record: any) =>
+    customerById.get(String(record.customer_id))?.phone || record.phone || '—';
+
+  const formatRM = (value: number) =>
+    `RM ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+
+  const renderCustomerStatus = (customerId: string | number) => {
+    const isActive = String(customerById.get(String(customerId))?.status || '').toLowerCase() === 'active';
+    return (
+      <span
+        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+          isActive
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-slate-100 text-slate-600 border-slate-300'
+        }`}
+      >
+        {isActive ? 'Active' : 'Inactive'}
+      </span>
+    );
+  };
+
   // Totals for top virtual pass cards
   const totals = useMemo(() => {
     const targetAmt = filteredTargets.reduce((sum, t) => sum + (Number(t.target_amount) || 0), 0);
@@ -457,16 +507,6 @@ export default function ForeignCustomerWalletView({
       targetRoute: `${baseRoute}/refund-amount`,
     },
     {
-      key: 'pending',
-      title: 'Total pending amount',
-      value: totals.pending,
-      subText: `${filteredPendings.length} Outstanding Dues`,
-      icon: Clock,
-      colorGrad: 'from-[#78350f] via-[#b45309] to-[#d97706]',
-      borderRing: 'ring-amber-400 border-amber-400',
-      targetRoute: `${baseRoute}/pending-amount`,
-    },
-    {
       key: 'cost',
       title: 'Total cost amount',
       value: totals.cost,
@@ -475,6 +515,16 @@ export default function ForeignCustomerWalletView({
       colorGrad: 'from-[#831843] via-[#be185d] to-[#db2777]',
       borderRing: 'ring-pink-400 border-pink-400',
       targetRoute: `${baseRoute}/company-cost`,
+    },
+    {
+      key: 'pending',
+      title: 'Total pending amount',
+      value: totals.pending,
+      subText: `${filteredPendings.length} Outstanding Dues`,
+      icon: Clock,
+      colorGrad: 'from-[#78350f] via-[#b45309] to-[#d97706]',
+      borderRing: 'ring-amber-400 border-amber-400',
+      targetRoute: `${baseRoute}/pending-amount`,
     },
     {
       key: 'profit',
@@ -630,6 +680,7 @@ export default function ForeignCustomerWalletView({
           String(item.customer_name || '').toLowerCase().includes(q) ||
           String(item.passport_no || '').toLowerCase().includes(q) ||
           String(item.nid_no || '').toLowerCase().includes(q) ||
+          String(customerById.get(String(item.customer_id))?.phone || '').toLowerCase().includes(q) ||
           String(item.company_name || '').toLowerCase().includes(q) ||
           String(item.company_id || '').toLowerCase().includes(q) ||
           String(item.receipt_no || item.invoice_no || '').toLowerCase().includes(q) ||
@@ -731,6 +782,7 @@ export default function ForeignCustomerWalletView({
     dateFrom,
     dateTo,
     scopedCustomers,
+    customerById,
   ]);
 
   // Export Table to Excel
@@ -739,42 +791,87 @@ export default function ForeignCustomerWalletView({
       alert('No records available to export.');
       return;
     }
-    const cleanData = activeRecords.map((r, idx) => ({
-      '#': idx + 1,
-      'Customer Name': r.customer_name,
-      'Passport No': r.passport_no || '—',
-      Company: r.company_name || '—',
-      Program: r.program_name || '—',
-      Sector: r.sector || '—',
-      ...(selectedCard === 'profit'
-        ? {
-            'Deposit (RM)': Number(r.deposit_total || 0).toFixed(2),
-            'Refund (RM)': Number(r.refund_total || 0).toFixed(2),
-            'Cost (RM)': Number(r.cost_total || 0).toFixed(2),
-          }
-        : {}),
-      Amount: (
-        Number(
-          r.profit_amount ||
-          r.amount ||
-            r.target_amount ||
-            r.deposit_amount ||
-            r.pending_amount ||
-            r.refund_amount ||
-            r.total_cost_amount ||
-            0
-        )
-      ).toFixed(2),
-      'Date / Year':
-        r.deposit_date ||
-        r.refund_date ||
-        r.expense_date ||
-        r.due_date ||
-        r.target_year ||
-        '—',
-      Purpose: r.purpose || r.category || r.expense_category || r.target_category || '—',
-      Status: r.status || r.collection_status || r.verification_status || 'Verified',
-    }));
+    const money = (value: unknown) => Number(value || 0).toFixed(2);
+    const statusLabel = (customerId: string | number) =>
+      String(customerById.get(String(customerId))?.status || '').toLowerCase() === 'active' ? 'Active' : 'Inactive';
+
+    // Same columns, in the same order, as the table shown for the selected card
+    const cleanData = activeRecords.map((r: any, idx) => {
+      const balance = getCustomerBalance(r.customer_id);
+      const base: Record<string, string | number> = {
+        SL: idx + 1,
+        'Customer Name': r.customer_name || '—',
+        'Customer ID': r.customer_id,
+        'Passport / NID': r.passport_no || r.nid_no || '—',
+        'Phone No': getCustomerPhone(r),
+        Company: r.company_name || getCompanyName(r.company_id) || '—',
+      };
+
+      if (selectedCard === 'deposit') {
+        return {
+          ...base,
+          Program: r.program_name || '—',
+          Sector: r.working_sector || r.sector || '—',
+          'Target Amount (RM)': money(balance.target),
+          'Deposit Amount (RM)': money(r.deposit_amount),
+          'Unpaid Amount (RM)': money(balance.unpaid),
+          'Deposit Date': r.deposit_date || '—',
+          'Purpose (Document)': r.purpose || 'Deposit Payment',
+          'Bank / Method': [r.bank_name, r.payment_method].filter(Boolean).join(' / ') || '—',
+          Status: statusLabel(r.customer_id),
+        };
+      }
+      if (selectedCard === 'target') {
+        return {
+          ...base,
+          'Target Category': r.target_category || 'Migration Goal',
+          'Target Amount (RM)': money(r.target_amount),
+          'Deposit Amount (RM)': money(balance.deposit),
+          'Unpaid Amount (RM)': money(balance.unpaid),
+          'Target Year / Date': r.target_year ? `Year ${r.target_year}` : r.target_date || '—',
+          'Payment Terms': r.payment_terms || 'Full Upfront Payment',
+          Status: statusLabel(r.customer_id),
+        };
+      }
+      if (selectedCard === 'pending') {
+        return {
+          ...base,
+          'Target Amount (RM)': money(r.target_amount),
+          'Deposit Amount (RM)': money(r.total_deposited),
+          'Unpaid Amount (RM)': money(r.pending_amount),
+          'Due Date / Category': r.due_date || r.category || 'Upon Visa Approval',
+          Status: statusLabel(r.customer_id),
+        };
+      }
+      if (selectedCard === 'refund') {
+        return {
+          ...base,
+          'Refund Amount (RM)': money(r.refund_amount),
+          'Refund Date': r.refund_date || '—',
+          'Payment Method': r.payment_method || 'Bank Transfer',
+          'Refund Reason / Purpose': r.purpose || 'Visa Rejection Refund',
+          Status: statusLabel(r.customer_id),
+        };
+      }
+      if (selectedCard === 'cost') {
+        return {
+          ...base,
+          'Cost Category': r.expense_category || 'Operational Processing Fee',
+          'Total Cost (RM)': money(r.total_cost_amount),
+          'Expense Date': r.expense_date || '—',
+          'Payment Source': r.payment_source || 'Company Operations',
+          Status: statusLabel(r.customer_id),
+        };
+      }
+      return {
+        ...base,
+        'Deposit (RM)': money(r.deposit_total),
+        'Refund (RM)': money(r.refund_total),
+        'Cost (RM)': money(r.cost_total),
+        'Profit (RM)': money(r.profit_amount),
+        Status: statusLabel(r.customer_id),
+      };
+    });
 
     const ws = XLSX.utils.json_to_sheet(cleanData);
     const wb = XLSX.utils.book_new();
@@ -939,12 +1036,15 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
                   <th className="py-3 px-4 min-w-[160px]">Program &amp; Sector</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Target Amount (RM)</th>
                   <th className="py-3 px-4 min-w-[130px] text-right">Deposit Amount (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Unpaid Amount (RM)</th>
                   <th className="py-3 px-4 min-w-[110px]">Deposit Date</th>
                   <th className="py-3 px-4 min-w-[150px]">Purpose (Document)</th>
                   <th className="py-3 px-4 min-w-[140px]">Bank / Method</th>
@@ -956,7 +1056,7 @@ export default function ForeignCustomerWalletView({
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={15} className="py-12 text-center text-slate-400 text-xs">
                       No customer deposit records found matching your filters.
                     </td>
                   </tr>
@@ -973,6 +1073,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {r.passport_no || r.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(r)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {r.company_name || getCompanyName(r.company_id) || '—'}
                       </td>
@@ -980,8 +1081,14 @@ export default function ForeignCustomerWalletView({
                         <div className="text-slate-800 font-semibold">{r.program_name || '—'}</div>
                         <div className="text-[10px] text-indigo-600">{r.working_sector || r.sector || '—'}</div>
                       </td>
+                      <td className="py-3 px-4 text-right font-mono text-blue-900">
+                        {formatRM(getCustomerBalance(r.customer_id).target)}
+                      </td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700">
                         RM {Number(r.deposit_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-bold text-amber-700">
+                        {formatRM(getCustomerBalance(r.customer_id).unpaid)}
                       </td>
                       <td className="py-3 px-4 font-mono text-slate-600">
                         {r.deposit_date}
@@ -997,15 +1104,7 @@ export default function ForeignCustomerWalletView({
                         {renderSlipButtons(r)}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            r.verification_status === 'Payment Success' || r.verification_status === 'Verified'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
-                          }`}
-                        >
-                          {r.verification_status || 'Payment Success'}
-                        </span>
+                        {renderCustomerStatus(r.customer_id)}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1 justify-end">
@@ -1060,12 +1159,15 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
                   <th className="py-3 px-4 min-w-[150px]">Target Category</th>
                   <th className="py-3 px-4 min-w-[130px] text-right">Target Amount (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Deposit Amount (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Unpaid Amount (RM)</th>
                   <th className="py-3 px-4 min-w-[110px]">Target Year / Date</th>
                   <th className="py-3 px-4 min-w-[140px]">Payment Terms</th>
                   <th className="py-3 px-4 min-w-[120px] text-center">Status</th>
@@ -1074,7 +1176,7 @@ export default function ForeignCustomerWalletView({
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
                       No target amount records found matching your filters.
                     </td>
                   </tr>
@@ -1091,6 +1193,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {t.passport_no || t.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(t)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {t.company_name || getCompanyName(t.company_id) || '—'}
                       </td>
@@ -1100,6 +1203,12 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 text-right font-mono font-bold text-blue-900">
                         RM {Number(t.target_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-700">
+                        {formatRM(getCustomerBalance(t.customer_id).deposit)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-bold text-amber-700">
+                        {formatRM(getCustomerBalance(t.customer_id).unpaid)}
+                      </td>
                       <td className="py-3 px-4 font-mono text-slate-600">
                         {t.target_year ? `Year ${t.target_year}` : t.target_date || '—'}
                       </td>
@@ -1107,15 +1216,7 @@ export default function ForeignCustomerWalletView({
                         {t.payment_terms || 'Full Upfront Payment'}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            t.status === 'Achieved'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}
-                        >
-                          {t.status || 'In Progress'}
-                        </span>
+                        {renderCustomerStatus(t.customer_id)}
                       </td>
                     </tr>
                   ))
@@ -1150,13 +1251,14 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
-                  <th className="py-3 px-4 min-w-[130px] text-right">Target (RM)</th>
-                  <th className="py-3 px-4 min-w-[130px] text-right">Deposited (RM)</th>
-                  <th className="py-3 px-4 min-w-[130px] text-right">Net Pending (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Target Amount (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Deposit Amount (RM)</th>
+                  <th className="py-3 px-4 min-w-[130px] text-right">Unpaid Amount (RM)</th>
                   <th className="py-3 px-4 min-w-[120px]">Due Date / Category</th>
                   <th className="py-3 px-4 min-w-[110px] text-center">Status</th>
                 </tr>
@@ -1164,7 +1266,7 @@ export default function ForeignCustomerWalletView({
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
                       No pending due records found matching your filters.
                     </td>
                   </tr>
@@ -1181,6 +1283,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {p.passport_no || p.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(p)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {p.company_name || getCompanyName(p.company_id) || '—'}
                       </td>
@@ -1197,15 +1300,7 @@ export default function ForeignCustomerWalletView({
                         {p.due_date || p.category || 'Upon Visa Approval'}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            p.collection_status === 'Settled'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}
-                        >
-                          {p.collection_status || 'Pending'}
-                        </span>
+                        {renderCustomerStatus(p.customer_id)}
                       </td>
                     </tr>
                   ))
@@ -1240,10 +1335,11 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
                   <th className="py-3 px-4 min-w-[130px] text-right">Refund Amount (RM)</th>
                   <th className="py-3 px-4 min-w-[110px]">Refund Date</th>
                   <th className="py-3 px-4 min-w-[140px]">Payment Method</th>
@@ -1255,7 +1351,7 @@ export default function ForeignCustomerWalletView({
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
                       No customer refund records found matching your filters.
                     </td>
                   </tr>
@@ -1272,6 +1368,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {rf.passport_no || rf.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(rf)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {rf.company_name || getCompanyName(rf.company_id) || '—'}
                       </td>
@@ -1289,9 +1386,7 @@ export default function ForeignCustomerWalletView({
                       </td>
                       <td className="py-3 px-4 text-center">{renderSlipButtons(rf)}</td>
                       <td className="py-3 px-4 text-center">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-purple-50 text-purple-700 border-purple-200">
-                          {rf.status || 'Approved'}
-                        </span>
+                        {renderCustomerStatus(rf.customer_id)}
                       </td>
                     </tr>
                   ))
@@ -1327,10 +1422,11 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
                   <th className="py-3 px-4 min-w-[160px]">Cost Category</th>
                   <th className="py-3 px-4 min-w-[130px] text-right">Total Cost (RM)</th>
                   <th className="py-3 px-4 min-w-[110px]">Expense Date</th>
@@ -1341,7 +1437,7 @@ export default function ForeignCustomerWalletView({
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
                       No operational company cost records found matching your filters.
                     </td>
                   </tr>
@@ -1358,6 +1454,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {cs.passport_no || cs.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(cs)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {cs.company_name || getCompanyName(cs.company_id) || '—'}
                       </td>
@@ -1374,9 +1471,7 @@ export default function ForeignCustomerWalletView({
                         {cs.payment_source || 'Company Operations'}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-pink-50 text-pink-700 border-pink-200">
-                          {cs.status || 'Settled'}
-                        </span>
+                        {renderCustomerStatus(cs.customer_id)}
                       </td>
                     </tr>
                   ))
@@ -1406,20 +1501,22 @@ export default function ForeignCustomerWalletView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 w-12 text-center">#</th>
+                  <th className="py-3 px-4 w-12 text-center">SL</th>
                   <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
-                  <th className="py-3 px-4 min-w-[180px]">Employer / Company</th>
+                  <th className="py-3 px-4 min-w-[130px]">Phone No</th>
+                  <th className="py-3 px-4 min-w-[180px]">Company</th>
                   <th className="py-3 px-4 min-w-[120px] text-right">Deposit (RM)</th>
                   <th className="py-3 px-4 min-w-[120px] text-right">Refund (RM)</th>
                   <th className="py-3 px-4 min-w-[120px] text-right">Cost (RM)</th>
                   <th className="py-3 px-4 min-w-[130px] text-right">Profit (RM)</th>
+                  <th className="py-3 px-4 min-w-[110px] text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {activeRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
                       No customer profit data found matching your filters.
                     </td>
                   </tr>
@@ -1434,6 +1531,7 @@ export default function ForeignCustomerWalletView({
                       <td className="py-3 px-4 font-mono font-semibold text-slate-700">
                         {row.passport_no || row.nid_no || '—'}
                       </td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{getCustomerPhone(row)}</td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {row.company_name || getCompanyName(row.company_id) || '—'}
                       </td>
@@ -1453,6 +1551,7 @@ export default function ForeignCustomerWalletView({
                       >
                         {Number(row.profit_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
+                      <td className="py-3 px-4 text-center">{renderCustomerStatus(row.customer_id)}</td>
                     </tr>
                   ))
                 )}
@@ -1460,7 +1559,7 @@ export default function ForeignCustomerWalletView({
               {activeRecords.length > 0 && (
                 <tfoot>
                   <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800">
-                    <td colSpan={4} className="py-3 px-4 text-right uppercase text-[11px] tracking-wider">
+                    <td colSpan={5} className="py-3 px-4 text-right uppercase text-[11px] tracking-wider">
                       Total
                     </td>
                     <td className="py-3 px-4 text-right font-mono text-emerald-700">
@@ -1475,6 +1574,7 @@ export default function ForeignCustomerWalletView({
                     <td className="py-3 px-4 text-right font-mono text-teal-800">
                       {activeRecords.reduce((sum: number, r: any) => sum + r.profit_amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </td>
+                    <td className="py-3 px-4" />
                   </tr>
                 </tfoot>
               )}
@@ -1627,10 +1727,10 @@ export default function ForeignCustomerWalletView({
                     onClick={() => handleCardClick(c.key)}
                     onDoubleClick={() => enterCardDetail(c.key)}
                     title="Single click to update table below • Double click to view full page"
-                    className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${c.colorGrad} text-white p-5 shadow-lg flex flex-col justify-between min-h-[220px] border cursor-pointer transition-all duration-300 group select-none ${
+                    className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${c.colorGrad} text-white p-5 shadow-lg flex flex-col justify-between h-full min-h-[220px] min-w-0 border cursor-pointer transition-all duration-300 group select-none ${
                       isSelected
-                        ? `ring-4 ${c.borderRing} shadow-2xl scale-[1.02] border-white/40`
-                        : 'border-white/20 hover:shadow-xl hover:scale-[1.01] opacity-90 hover:opacity-100'
+                        ? `ring-4 ${c.borderRing} shadow-2xl border-white/40`
+                        : 'border-white/20 hover:shadow-xl hover:-translate-y-0.5 opacity-90 hover:opacity-100'
                     }`}
                   >
                     {/* Background Watermark Icon */}
@@ -1640,23 +1740,23 @@ export default function ForeignCustomerWalletView({
                     <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-bl from-white/20 to-transparent rounded-bl-full pointer-events-none" />
 
                     {/* Top Row: "Foreign customer wallet" & Status */}
-                    <div className="relative z-10 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 shrink-0 rounded-lg bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
                           <Coins className="w-4 h-4 text-amber-300" />
                         </div>
                         <div>
                           <div className="text-[10px] uppercase tracking-wider text-blue-100/90 font-bold">
                             Foreign customer wallet
                           </div>
-                          <div className="text-xs font-semibold text-white tracking-wide">
+                          <div className="text-xs font-semibold text-white tracking-wide capitalize truncate">
                             {c.title}
                           </div>
                         </div>
                       </div>
 
                       <div
-                        className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`shrink-0 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           isSelected
                             ? 'bg-white text-slate-900 shadow-xs'
                             : 'bg-white/15 border border-white/25 text-white'
@@ -1690,12 +1790,12 @@ export default function ForeignCustomerWalletView({
                     </div>
 
                     {/* Bottom Row: Balance & Action */}
-                    <div className="relative z-10 pt-2 border-t border-white/10 flex items-end justify-between">
-                      <div>
+                    <div className="relative z-10 pt-2 border-t border-white/10 flex items-end justify-between gap-2">
+                      <div className="min-w-0">
                         <div className="text-[10px] text-white/80 font-medium uppercase tracking-wider">
                           Fund Total
                         </div>
-                        <div className="text-2xl font-black text-white tracking-tight drop-shadow-xs font-mono">
+                        <div className="text-xl xl:text-2xl font-black text-white tracking-tight drop-shadow-xs font-mono truncate">
                           RM {c.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                       </div>
@@ -1706,7 +1806,7 @@ export default function ForeignCustomerWalletView({
                           e.stopPropagation();
                           enterCardDetail(c.key);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer border border-white/30 shadow-2xs backdrop-blur-xs"
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer border border-white/30 shadow-2xs backdrop-blur-xs"
                         title="Double-click card or click to open full sub-page"
                       >
                         <Maximize2 size={12} />
@@ -1740,8 +1840,8 @@ export default function ForeignCustomerWalletView({
               <button
                 type="button"
                 onClick={() => setViewMode('overview')}
-                className="self-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer border-0 shadow-2xs whitespace-nowrap"
-                title="Return to the 5 wallet cards overview"
+                className="self-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083b7d] transition-colors cursor-pointer border-0 shadow-sm whitespace-nowrap"
+                title="Return to the wallet cards overview"
               >
                 <ArrowLeft size={15} />
                 <span>Back to Wallet Passes</span>

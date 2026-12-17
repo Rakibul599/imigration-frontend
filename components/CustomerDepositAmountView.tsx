@@ -991,15 +991,17 @@ export default function CustomerDepositAmountView({
       {/* 2. TOP 4 KPI CARDS: Total Target, Total Deposit, Total Remaining, Total Profit */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Target Amount */}
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0 border border-blue-100">
-            <DollarSign size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Total Target Amount
             </span>
-            <div className="text-2xl font-black text-blue-900 mt-0.5 font-mono">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0 border border-blue-100">
+              <DollarSign size={20} />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xl 2xl:text-2xl font-black text-blue-900 font-mono whitespace-nowrap truncate">
               RM {kpiData.target.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
             <div className="text-[10px] text-blue-600 font-medium">Agreed target goal</div>
@@ -1007,15 +1009,17 @@ export default function CustomerDepositAmountView({
         </div>
 
         {/* Card 2: Total Deposit Amount */}
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-            <ArrowDownCircle size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Total Deposit Amount
             </span>
-            <div className="text-2xl font-black text-emerald-700 mt-0.5 font-mono">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+              <ArrowDownCircle size={20} />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xl 2xl:text-2xl font-black text-emerald-700 font-mono whitespace-nowrap truncate">
               RM {kpiData.deposited.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
             <div className="text-[10px] text-emerald-600 font-semibold">Total received</div>
@@ -1023,15 +1027,17 @@ export default function CustomerDepositAmountView({
         </div>
 
         {/* Card 3: Total Remaining Amount */}
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
-            <Clock size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Total Remaining Amount
             </span>
-            <div className="text-2xl font-black text-amber-800 mt-0.5 font-mono">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+              <Clock size={20} />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xl 2xl:text-2xl font-black text-amber-800 font-mono whitespace-nowrap truncate">
               RM {kpiData.remaining.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
             <div className="text-[10px] text-amber-600 font-medium">Pending dues left</div>
@@ -1039,15 +1045,17 @@ export default function CustomerDepositAmountView({
         </div>
 
         {/* Card 4: Total Profit (Deposit − Refund − Cost) */}
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${kpiData.profit < 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-indigo-50 text-indigo-600 border-indigo-100'}`}>
-            <TrendingUp size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Total Profit
             </span>
-            <div className={`text-2xl font-black mt-0.5 font-mono ${kpiData.profit < 0 ? 'text-rose-600' : 'text-indigo-900'}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${kpiData.profit < 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-indigo-50 text-indigo-600 border-indigo-100'}`}>
+              <TrendingUp size={20} />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className={`text-xl 2xl:text-2xl font-black font-mono ${kpiData.profit < 0 ? 'text-rose-600' : 'text-indigo-900'} whitespace-nowrap truncate`}>
               RM {kpiData.profit.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
             <div className={`text-[10px] font-medium ${kpiData.profit < 0 ? 'text-rose-600' : 'text-indigo-600'}`}>Deposit − Refund − Cost</div>

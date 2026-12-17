@@ -1130,7 +1130,7 @@ export default function SuperAdminCompaniesPage() {
       const restored = await resetStoredCompanies();
       setCompanies(restored);
       setIsLoading(false);
-      showToast('info', 'Company registry restored to default initial data in MySQL.');
+      showToast('info', 'Company registry restored to default initial data.');
     }
   };
 
@@ -1835,7 +1835,7 @@ export default function SuperAdminCompaniesPage() {
             <button
               type="button"
               onClick={handleResetDefaults}
-              title="Reset companies to default dataset in MySQL"
+              title="Reset companies to default dataset"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition-colors cursor-pointer"
             >
               <RotateCcw size={14} />
@@ -3221,7 +3221,7 @@ export default function SuperAdminCompaniesPage() {
               Delete Company Record?
             </h3>
             <p className="text-xs text-slate-500 mb-5">
-              This action will remove the company from the MySQL database and public employer directory.
+              This action will remove the company from the database and public employer directory.
             </p>
             <div className="flex items-center justify-center gap-3">
               <button

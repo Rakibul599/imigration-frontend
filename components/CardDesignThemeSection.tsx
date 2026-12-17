@@ -2103,7 +2103,7 @@ export default function CardDesignThemeSection({
                 color: selectedCardDesign === 'glassmorphism' ? effectiveColors.text_accent : '#64748b',
               }}
             >
-              Laravel 11 REST API operational
+              All systems operational
             </div>
           </div>
         </div>

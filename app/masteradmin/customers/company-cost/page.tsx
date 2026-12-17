@@ -2,8 +2,12 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  History,
   ArrowRight,
   Briefcase,
   Building2,
@@ -31,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import Select2Search, { Select2Option } from '@/components/Select2Search';
+import CostPageFinanceCards from '@/components/CostPageFinanceCards';
 import {
   CustomerRecord,
   getStoredCustomers,
@@ -64,6 +69,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export default function MasterAdminCustomerCompanyCostPage() {
+  const pathname = usePathname();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [records, setRecords] = useState<CustomerCompanyCostRecord[]>([]);
@@ -155,6 +161,11 @@ export default function MasterAdminCustomerCompanyCostPage() {
       return assignedList.some((id) => id.trim().toLowerCase() === cId);
     });
   }, [customers, assignedList]);
+
+  const permittedCustomerIds = useMemo(
+    () => (assignedList.includes('*') ? null : new Set(permittedCustomers.map((c) => String(c.id)))),
+    [assignedList, permittedCustomers]
+  );
 
   // Selected customer object
   const selectedCustomer = useMemo(() => {
@@ -310,6 +321,19 @@ export default function MasterAdminCustomerCompanyCostPage() {
     });
   }, [permittedRecords, searchTerm, filterCategory, filterStatus]);
 
+  // List pagination: 5 records per page
+  const COST_PAGE_SIZE = 5;
+  const [costPage, setCostPage] = useState(1);
+  const costTotalPages = Math.max(1, Math.ceil(filteredRecords.length / COST_PAGE_SIZE));
+  const costCurrentPage = Math.min(costPage, costTotalPages);
+  const pagedRecords = filteredRecords.slice(
+    (costCurrentPage - 1) * COST_PAGE_SIZE,
+    costCurrentPage * COST_PAGE_SIZE
+  );
+  useEffect(() => {
+    setCostPage(1);
+  }, [searchTerm, filterCategory, filterStatus]);
+
   // KPI Calculations
   const grandTotalCost = useMemo(() => {
     return permittedRecords.reduce((sum, r) => sum + (Number(r.total_cost_amount) || 0), 0);
@@ -462,68 +486,8 @@ export default function MasterAdminCustomerCompanyCostPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-100">
-            <Wallet size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Incurred Cost
-            </span>
-            <div className="text-2xl font-black text-indigo-900 mt-0.5 font-mono">
-              RM {grandTotalCost.toLocaleString()}
-            </div>
-            <div className="text-[10px] text-indigo-600 font-semibold">{permittedRecords.length} cost records</div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0 border border-blue-100">
-            <Paperclip size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Attached Documents
-            </span>
-            <div className="text-2xl font-black text-slate-900 mt-0.5 font-mono">
-              {totalDocumentsCount}
-            </div>
-            <div className="text-[10px] text-blue-600 font-medium">Verified vouchers &amp; slips</div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-            <CheckCircle2 size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Paid &amp; Cleared Costs
-            </span>
-            <div className="text-2xl font-black text-emerald-700 mt-0.5 font-mono">
-              {paidCount}
-            </div>
-            <div className="text-[10px] text-emerald-600 font-medium">Disbursed from treasury</div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
-            <TrendingUp size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Avg Cost / Worker
-            </span>
-            <div className="text-2xl font-black text-purple-700 mt-0.5 font-mono">
-              RM {permittedRecords.length > 0 ? Math.round(grandTotalCost / permittedRecords.length).toLocaleString() : '0'}
-            </div>
-            <div className="text-[10px] text-slate-400 font-medium">Per foreign worker</div>
-          </div>
-        </div>
-      </div>
+      {/* Finance summary cards */}
+      <CostPageFinanceCards totalCost={grandTotalCost} customerIds={permittedCustomerIds} />
 
       {/* FORM: Record Company Cost with Document Dossier & Value Column */}
       {isFormOpen && (
@@ -882,20 +846,8 @@ export default function MasterAdminCustomerCompanyCostPage() {
               )}
             </div>
 
-            {/* Remarks & Submission */}
+            {/* Cost Status & Submission */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  General Expense Remarks
-                </label>
-                <input
-                  type="text"
-                  value={formRemarks}
-                  onChange={(e) => setFormRemarks(e.target.value)}
-                  placeholder="Audit reference, invoice breakdown, or treasury reconciliation notes..."
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-indigo-500 focus:outline-hidden"
-                />
-              </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -963,6 +915,15 @@ export default function MasterAdminCustomerCompanyCostPage() {
               <option value="Incurred">Incurred</option>
               <option value="Reconciled">Reconciled</option>
             </select>
+
+            <Link
+              href={`${(pathname || '').replace(/\/$/, '')}/history`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
+              title="View full cost history"
+            >
+              <History size={13} />
+              <span>History</span>
+            </Link>
           </div>
         </div>
 
@@ -988,7 +949,7 @@ export default function MasterAdminCustomerCompanyCostPage() {
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((rec) => (
+                pagedRecords.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3.5 px-4 font-mono">
                       <div className="font-bold text-indigo-700">{rec.reference_no || 'NO-REF'}</div>
@@ -1086,6 +1047,49 @@ export default function MasterAdminCustomerCompanyCostPage() {
             </tbody>
           </table>
         </div>
+
+        {filteredRecords.length > COST_PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-600 p-4 border-t border-slate-100">
+            <span>
+              Showing {(costCurrentPage - 1) * COST_PAGE_SIZE + 1}–
+              {Math.min(costCurrentPage * COST_PAGE_SIZE, filteredRecords.length)} of {filteredRecords.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setCostPage(costCurrentPage - 1)}
+                disabled={costCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              {Array.from({ length: costTotalPages }, (_, i) => i + 1).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setCostPage(n)}
+                  className={`min-w-[28px] h-7 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                    n === costCurrentPage
+                      ? 'bg-[#0b4da2] border-[#0b4da2] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setCostPage(costCurrentPage + 1)}
+                disabled={costCurrentPage === costTotalPages}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next page"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* PREVIEW MODAL FOR DOCUMENTS DOSSIER */}

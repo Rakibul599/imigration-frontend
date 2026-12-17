@@ -707,7 +707,7 @@ export default function FaceEnrollmentModal({
               </div>
               <h2 className="text-xl font-black text-white m-0">Face Profile Enrolled &amp; Trained!</h2>
               <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
-                Biometric 128-dimensional encodings have been generated across all 15 poses and stored in MySQL database. {activeEmp?.name} can now clock in with instant face recognition!
+                Biometric 128-dimensional encodings have been generated across all 15 poses and saved securely. {activeEmp?.name} can now clock in with instant face recognition!
               </p>
 
               <div className="pt-4 flex items-center justify-center gap-3">

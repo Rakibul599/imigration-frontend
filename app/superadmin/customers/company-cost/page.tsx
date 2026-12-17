@@ -2,9 +2,13 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   ArrowRight,
   Building2,
+  ChevronLeft,
+  ChevronRight,
+  History,
   CheckCircle2,
   Download,
   Edit2,
@@ -20,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import Select2Search, { Select2Option } from '@/components/Select2Search';
+import CostPageFinanceCards from '@/components/CostPageFinanceCards';
 import {
   CustomerRecord,
   getStoredCustomers,
@@ -53,6 +58,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export default function CustomerCompanyCostPage() {
+  const pathname = usePathname();
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [programs, setPrograms] = useState<ProgramRecord[]>([]);
   const [records, setRecords] = useState<CustomerCompanyCostRecord[]>([]);
@@ -361,6 +367,19 @@ export default function CustomerCompanyCostPage() {
     });
   }, [records, searchTerm, filterStatus]);
 
+  // List pagination: 5 records per page
+  const COST_PAGE_SIZE = 5;
+  const [costPage, setCostPage] = useState(1);
+  const costTotalPages = Math.max(1, Math.ceil(filteredRecords.length / COST_PAGE_SIZE));
+  const costCurrentPage = Math.min(costPage, costTotalPages);
+  const pagedRecords = filteredRecords.slice(
+    (costCurrentPage - 1) * COST_PAGE_SIZE,
+    costCurrentPage * COST_PAGE_SIZE
+  );
+  useEffect(() => {
+    setCostPage(1);
+  }, [searchTerm, filterStatus]);
+
   const grandTotalCost = records.reduce((acc, r) => acc + (r.total_cost_amount || 0), 0);
   const totalDocumentsCount = records.reduce((acc, r) => acc + (r.documents?.length || 0), 0);
   const paidCount = records.filter((r) => r.status === 'Paid').length;
@@ -422,68 +441,8 @@ export default function CustomerCompanyCostPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 border border-indigo-100">
-            <Building2 size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Cost Amount
-            </span>
-            <div className="text-2xl font-black text-indigo-900 mt-0.5 font-mono">
-              RM {grandTotalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </div>
-            <div className="text-[10px] text-indigo-600 font-semibold">{records.length} records</div>
-          </div>
-        </div>
-
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0 border border-blue-100">
-            <Paperclip size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Documents
-            </span>
-            <div className="text-2xl font-black text-slate-900 mt-0.5 font-mono">
-              {totalDocumentsCount}
-            </div>
-            <div className="text-[10px] text-blue-600 font-medium">Attached files</div>
-          </div>
-        </div>
-
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-            <CheckCircle2 size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Paid Records
-            </span>
-            <div className="text-2xl font-black text-emerald-700 mt-0.5 font-mono">
-              {paidCount}
-            </div>
-            <div className="text-[10px] text-emerald-600 font-medium">Settled payments</div>
-          </div>
-        </div>
-
-        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
-            <TrendingUp size={24} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Average Cost
-            </span>
-            <div className="text-2xl font-black text-purple-700 mt-0.5 font-mono">
-              RM {records.length > 0 ? Math.round(grandTotalCost / records.length).toLocaleString() : '0'}
-            </div>
-            <div className="text-[10px] text-slate-400 font-medium">Avg per record</div>
-          </div>
-        </div>
-      </div>
+      {/* Finance summary cards */}
+      <CostPageFinanceCards totalCost={grandTotalCost} />
 
       {/* FORM: Record Cost Amount with Clean Document Table */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
@@ -625,19 +584,6 @@ export default function CustomerCompanyCostPage() {
               </select>
             </div>
 
-            {/* Remarks */}
-            <div className="md:col-span-2 lg:col-span-4">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Remarks
-              </label>
-              <input
-                type="text"
-                value={formRemarks}
-                onChange={(e) => setFormRemarks(e.target.value)}
-                placeholder="Optional notes or gateway details"
-                className="w-full h-[38px] px-3 text-xs border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-hidden bg-white"
-              />
-            </div>
           </div>
 
           {/* Document Section: Compact Spreadsheet Table */}
@@ -894,6 +840,15 @@ export default function CustomerCompanyCostPage() {
               <option value="Incurred">Incurred</option>
               <option value="Reconciled">Reconciled</option>
             </select>
+
+            <Link
+              href={`${(pathname || '').replace(/\/$/, '')}/history`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
+              title="View full cost history"
+            >
+              <History size={13} />
+              <span>History</span>
+            </Link>
           </div>
         </div>
 
@@ -922,7 +877,7 @@ export default function CustomerCompanyCostPage() {
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((r) => (
+                pagedRecords.map((r) => (
                   <tr key={r.id} className="hover:bg-indigo-50/30 transition-colors">
                     {/* Customer Name only - no subtitles */}
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-slate-900">
@@ -1018,6 +973,49 @@ export default function CustomerCompanyCostPage() {
             </tbody>
           </table>
         </div>
+
+        {filteredRecords.length > COST_PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+            <span>
+              Showing {(costCurrentPage - 1) * COST_PAGE_SIZE + 1}–
+              {Math.min(costCurrentPage * COST_PAGE_SIZE, filteredRecords.length)} of {filteredRecords.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setCostPage(costCurrentPage - 1)}
+                disabled={costCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              {Array.from({ length: costTotalPages }, (_, i) => i + 1).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setCostPage(n)}
+                  className={`min-w-[28px] h-7 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                    n === costCurrentPage
+                      ? 'bg-[#0b4da2] border-[#0b4da2] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setCostPage(costCurrentPage + 1)}
+                disabled={costCurrentPage === costTotalPages}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next page"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* MODAL: View Documents Breakdown */}

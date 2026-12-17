@@ -53,6 +53,7 @@ import {
   fetchCustomers,
   fetchWorkingSectors,
   getFileUrl,
+  getStoredCustomers,
 } from '@/lib/customerStorage';
 import { Company } from '@/lib/companies';
 import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
@@ -210,13 +211,27 @@ export default function CustomerStatusListing({
     };
   }, []);
 
+  // Only tick every second while some customer has a scheduled status countdown,
+  // so a large list is not re-rendered every second for nothing.
+  const hasScheduledCountdown = useMemo(
+    () => allCustomers.some((c) => Boolean(c.status_scheduled_date)),
+    [allCustomers]
+  );
+
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasScheduledCountdown) {
+      return;
+    }
+    setCurrentTime(Date.now());
     const timer = setInterval(() => {
       setCurrentTime(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasScheduledCountdown]);
 
   // Modal & Toast
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
@@ -229,22 +244,32 @@ export default function CustomerStatusListing({
 
   const loadData = async () => {
     setLoading(true);
-    try {
-      const [comps, secList, custList, progList] = await Promise.all([
-        fetchCompaniesFromBackend().catch(() => getStoredCompanies()),
-        fetchWorkingSectors(),
-        fetchCustomers(),
-        fetchPrograms().catch(() => getStoredPrograms()),
-      ]);
-      setCompanies(comps);
-      setSectors(secList);
-      setAllCustomers(custList);
-      setPrograms(progList);
-    } catch (err) {
-      console.error(`Failed to load ${status} customers:`, err);
-    } finally {
-      setLoading(false);
+
+    // Show the cached list (saved by the dashboard / last visit) straight away,
+    // then replace it with fresh server data as each request finishes.
+    const cachedCustomers = getStoredCustomers();
+    if (cachedCustomers.length > 0) {
+      setAllCustomers((prev) => (prev.length > 0 ? prev : cachedCustomers));
+      setCompanies((prev) => (prev.length > 0 ? prev : getStoredCompanies()));
+      setPrograms((prev) => (prev.length > 0 ? prev : getStoredPrograms()));
     }
+
+    const customersRequest = fetchCustomers()
+      .then((custList) => setAllCustomers(custList))
+      .catch((err) => console.error(`Failed to load ${status} customers:`, err));
+
+    fetchCompaniesFromBackend()
+      .catch(() => getStoredCompanies())
+      .then((comps) => setCompanies(comps));
+    fetchWorkingSectors()
+      .then((secList) => setSectors(secList))
+      .catch(() => {});
+    fetchPrograms()
+      .catch(() => getStoredPrograms())
+      .then((progList) => setPrograms(progList));
+
+    await customersRequest;
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -1407,7 +1432,14 @@ export default function CustomerStatusListing({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredCustomers.length === 0 ? (
+              {filteredCustomers.length === 0 && loading ? (
+                <tr>
+                  <td colSpan={10} className="py-12 text-center text-slate-500">
+                    <RefreshCw size={28} className="mx-auto text-[#0b4da2] mb-2 animate-spin" />
+                    <p className="text-sm font-semibold text-slate-700">Loading customers...</p>
+                  </td>
+                </tr>
+              ) : filteredCustomers.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-slate-500">
                     <StatusIcon size={36} className="mx-auto text-slate-300 mb-2" />

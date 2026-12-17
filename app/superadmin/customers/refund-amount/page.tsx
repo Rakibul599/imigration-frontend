@@ -2,9 +2,13 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import {
   RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  History,
   AlertCircle,
   ArrowRight,
   Building2,
@@ -49,10 +53,10 @@ import {
   deleteCustomerRefund,
   getCustomerFinanceBalance,
   CustomerFinanceBalance,
-  REFUND_PURPOSES,
 } from '@/lib/customerFinanceStorage';
 import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 import { useDashboardCardDesign } from '@/lib/themeSettings';
+import { BankAccount, bankLabel, fetchBanks, getStoredBanks } from '@/lib/bankStorage';
 
 const PAYMENT_METHODS = [
   'Bank Transfer',
@@ -63,20 +67,22 @@ const PAYMENT_METHODS = [
   'Direct Debit',
 ] as const;
 
-const MALAYSIAN_BANKS = [
-  'Maybank (Malayan Banking Berhad)',
-  'CIMB Bank',
-  'Public Bank Berhad',
-  'RHB Bank',
-  'Hong Leong Bank',
-  'AmBank',
-  'Bank Islam',
-  'Touch n Go eWallet / DuitNow',
-  'Cash Counter',
-  'Other / Direct CDM',
-];
+/** Payment methods that go through a bank, so a bank from Bank Settings is selected. */
+const BANK_PAYMENT_METHODS = ['Bank Transfer', 'CDM', 'Cheque', 'Online FPX', 'Direct Debit'];
+
+/** Label of the reference field that follows the bank, by payment method. */
+const REFERENCE_LABELS: Record<string, { label: string; placeholder: string }> = {
+  'Bank Transfer': { label: 'Customer Account No / Transaction Ref', placeholder: 'Account or transfer reference...' },
+  CDM: { label: 'CDM Slip / Transaction Ref', placeholder: 'CDM slip reference...' },
+  Cheque: { label: 'Cheque No', placeholder: 'e.g. 001234' },
+  'Online FPX': { label: 'FPX Transaction ID', placeholder: 'FPX transaction ID...' },
+  'Direct Debit': { label: 'Debit Reference / Mandate No', placeholder: 'Direct debit reference...' },
+  Cash: { label: 'Cash Received By / Receipt No', placeholder: 'Name of receiver or cash receipt no...' },
+};
+
 
 export default function CustomerRefundAmountPage() {
+  const pathname = usePathname();
   const cardDesign = useDashboardCardDesign();
   const isGlass = cardDesign === 'glassmorphism';
 
@@ -99,11 +105,11 @@ export default function CustomerRefundAmountPage() {
   const [formAmount, setFormAmount] = useState<number | ''>('');
   const [formDate, setFormDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [formMethod, setFormMethod] = useState<string>('Bank Transfer');
-  const [formBank, setFormBank] = useState<string>('Maybank (Malayan Banking Berhad)');
+  const [formBank, setFormBank] = useState<string>('');
+  const [banks, setBanks] = useState<BankAccount[]>([]);
   const [formAccountNo, setFormAccountNo] = useState<string>('');
   const [formReceiptNo, setFormReceiptNo] = useState<string>(() => `REF-${Date.now().toString().slice(-6)}`);
-  const [formPurpose, setFormPurpose] = useState<string>('Visa Application Rejected');
-  const [formCustomPurpose, setFormCustomPurpose] = useState<string>('');
+  const [formPurpose, setFormPurpose] = useState<string>('');
   const [formReceiptUrl, setFormReceiptUrl] = useState<string | null>(null);
   const [formReceiptFilename, setFormReceiptFilename] = useState<string>('');
   const [formStatus, setFormStatus] = useState<string>('Completed');
@@ -220,17 +226,33 @@ export default function CustomerRefundAmountPage() {
   }, [customers, companies]);
 
   // Reset Form
+  // Banks from Super Admin → Bank Settings
+  useEffect(() => {
+    setBanks(getStoredBanks());
+    fetchBanks()
+      .then(setBanks)
+      .catch(() => {});
+  }, []);
+
+  const isBankMethod = BANK_PAYMENT_METHODS.includes(formMethod);
+  const referenceField = REFERENCE_LABELS[formMethod] || REFERENCE_LABELS['Bank Transfer'];
+  const bankOptions = useMemo(() => {
+    const labels = banks.map((b) => bankLabel(b));
+    // Keep the bank of an older record selectable while editing, even if it is not in settings any more.
+    if (formBank && formBank !== 'Cash' && !labels.includes(formBank)) labels.unshift(formBank);
+    return labels;
+  }, [banks, formBank]);
+
   const resetForm = () => {
     setEditingId(null);
     setSelectedCustomerId('');
     setFormAmount('');
     setFormDate(new Date().toISOString().split('T')[0]);
     setFormMethod('Bank Transfer');
-    setFormBank('Maybank (Malayan Banking Berhad)');
+    setFormBank('');
     setFormAccountNo('');
     setFormReceiptNo(`REF-${Date.now().toString().slice(-6)}`);
-    setFormPurpose('Visa Application Rejected');
-    setFormCustomPurpose('');
+    setFormPurpose('');
     setFormReceiptUrl(null);
     setFormReceiptFilename('');
     setFormStatus('Completed');
@@ -280,7 +302,15 @@ export default function CustomerRefundAmountPage() {
     }
 
     const comp = companies.find((c) => c.id.toLowerCase() === cust.company_id?.toLowerCase());
-    const finalPurpose = formPurpose === 'Other' ? (formCustomPurpose.trim() || 'Other Adjustment') : formPurpose;
+    const finalPurpose = formPurpose.trim();
+    if (!finalPurpose) {
+      showToast('error', 'Please write the refund purpose / reason.');
+      return;
+    }
+    if (BANK_PAYMENT_METHODS.includes(formMethod) && !formBank) {
+      showToast('error', 'Please select a bank (add banks in Bank Settings).');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -297,7 +327,7 @@ export default function CustomerRefundAmountPage() {
         refund_amount: amt,
         refund_date: formDate,
         payment_method: formMethod,
-        bank_name: formBank,
+        bank_name: BANK_PAYMENT_METHODS.includes(formMethod) ? formBank : formMethod,
         bank_account_no: formAccountNo.trim() || undefined,
         receipt_no: formReceiptNo.trim() || `REF-${Date.now().toString().slice(-6)}`,
         purpose: finalPurpose,
@@ -330,16 +360,10 @@ export default function CustomerRefundAmountPage() {
     setFormAmount(r.refund_amount);
     setFormDate(r.refund_date);
     setFormMethod(r.payment_method);
-    setFormBank(r.bank_name || 'Maybank (Malayan Banking Berhad)');
+    setFormBank(r.bank_name && r.bank_name !== r.payment_method ? r.bank_name : '');
     setFormAccountNo(r.bank_account_no || '');
     setFormReceiptNo(r.receipt_no || '');
-    if (REFUND_PURPOSES.includes(r.purpose as any)) {
-      setFormPurpose(r.purpose);
-      setFormCustomPurpose('');
-    } else {
-      setFormPurpose('Other');
-      setFormCustomPurpose(r.purpose);
-    }
+    setFormPurpose(r.purpose || '');
     setFormReceiptUrl(r.receipt_url || null);
     setFormReceiptFilename(r.receipt_filename || '');
     setFormStatus(r.status);
@@ -463,6 +487,19 @@ export default function CustomerRefundAmountPage() {
     });
   }, [records, filterCompany, filterCustomer, filterDateFrom, filterDateTo, searchTerm]);
 
+  // List pagination: 5 records per page
+  const REFUND_PAGE_SIZE = 5;
+  const [refundPage, setRefundPage] = useState(1);
+  const refundTotalPages = Math.max(1, Math.ceil(filteredRecords.length / REFUND_PAGE_SIZE));
+  const refundCurrentPage = Math.min(refundPage, refundTotalPages);
+  const pagedRecords = filteredRecords.slice(
+    (refundCurrentPage - 1) * REFUND_PAGE_SIZE,
+    refundCurrentPage * REFUND_PAGE_SIZE
+  );
+  useEffect(() => {
+    setRefundPage(1);
+  }, [filterCompany, filterCustomer, filterDateFrom, filterDateTo, searchTerm]);
+
   // Financial summary metrics
   const totalDepositAmount = useMemo(() => {
     return deposits
@@ -524,7 +561,7 @@ export default function CustomerRefundAmountPage() {
   };
 
   return (
-    <div className="space-y-5 max-w-full min-w-0">
+    <div className="space-y-6 max-w-full min-w-0">
       {/* Toast Notification */}
       {notification && (
         <div
@@ -545,18 +582,23 @@ export default function CustomerRefundAmountPage() {
         </div>
       )}
 
-      {/* 1. Header Bar: Single Row, No Wrapping */}
-      <div className={`${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-4 sm:p-5 shadow-xs flex items-center justify-between gap-4`}>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center font-bold text-xs shrink-0">
-            <RotateCcw size={18} />
+      {/* 1. Clean Header (same style as Deposit / Cost pages) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+              Customer Finance
+            </span>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight m-0 truncate">
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight m-0">
             Customer Refund Amount
           </h1>
+          <p className="text-xs text-slate-500 mt-1 m-0">
+            Issue and track refunds returned to customers.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link
             href="/superadmin/customers/panel"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition-colors cursor-pointer no-underline whitespace-nowrap"
@@ -585,68 +627,80 @@ export default function CustomerRefundAmountPage() {
       {/* 2. Top Summary Stat Cards: Deposit followed directly by Refund */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Customer Deposit Amount */}
-        <div className={`admin-stat-card ${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-5 shadow-xs flex flex-col justify-between`}>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-600 font-bold uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Customer Deposit Amount
             </span>
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-              <DollarSign size={18} />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border-emerald-100 flex items-center justify-center shrink-0 border">
+              <DollarSign size={20} />
             </div>
           </div>
-          <div className="font-bold tracking-tight font-mono text-2xl text-emerald-600 my-1">
-            RM {totalDepositAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="min-w-0">
+            <div className="text-xl xl:text-xl 2xl:text-2xl font-black font-mono truncate text-emerald-700 whitespace-nowrap truncate">
+              RM {totalDepositAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[10px] text-slate-500 font-medium">Total received</div>
           </div>
         </div>
 
-        {/* Card 2: Customer Refund Amount (Directly after Deposit) */}
-        <div className={`admin-stat-card ${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-5 shadow-xs flex flex-col justify-between`}>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-600 font-bold uppercase tracking-wider">
+        {/* Card 2: Customer Refund Amount */}
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Customer Refund Amount
             </span>
-            <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-              <RotateCcw size={18} />
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border-rose-100 flex items-center justify-center shrink-0 border">
+              <RotateCcw size={20} />
             </div>
           </div>
-          <div className="font-bold tracking-tight font-mono text-2xl text-rose-600 my-1">
-            RM {totalRefundAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="min-w-0">
+            <div className="text-xl xl:text-xl 2xl:text-2xl font-black font-mono truncate text-rose-600 whitespace-nowrap truncate">
+              RM {totalRefundAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[10px] text-slate-500 font-medium">Returned to customers</div>
           </div>
         </div>
 
         {/* Card 3: Customer Balance Amount */}
-        <div className={`admin-stat-card ${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-5 shadow-xs flex flex-col justify-between`}>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-600 font-bold uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Customer Balance Amount
             </span>
-            <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0">
-              <Wallet size={18} />
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0b4da2] border-blue-100 flex items-center justify-center shrink-0 border">
+              <Wallet size={20} />
             </div>
           </div>
-          <div className="font-bold tracking-tight font-mono text-2xl text-[#0b4da2] my-1">
-            RM {totalBalanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="min-w-0">
+            <div className="text-xl xl:text-xl 2xl:text-2xl font-black font-mono truncate text-[#0b4da2] whitespace-nowrap truncate">
+              RM {totalBalanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[10px] text-slate-500 font-medium">Deposit − Refund</div>
           </div>
         </div>
 
         {/* Card 4: Total Refund Vouchers */}
-        <div className={`admin-stat-card ${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-5 shadow-xs flex flex-col justify-between`}>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs text-slate-600 font-bold uppercase tracking-wider">
+        <div className="admin-stat-card bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-3 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-snug">
               Total Refund Vouchers
             </span>
-            <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-              <Receipt size={18} />
+            <div className="w-10 h-10 rounded-xl bg-slate-50 text-slate-700 border-slate-200 flex items-center justify-center shrink-0 border">
+              <Receipt size={20} />
             </div>
           </div>
-          <div className="font-bold tracking-tight font-mono text-2xl text-slate-800 my-1">
-            {filteredRecords.length}
+          <div className="min-w-0">
+            <div className="text-xl xl:text-xl 2xl:text-2xl font-black font-mono truncate text-slate-800 whitespace-nowrap truncate">
+              {filteredRecords.length}
+            </div>
+            <div className="text-[10px] text-slate-500 font-medium">Matching filters</div>
           </div>
         </div>
       </div>
 
-      {/* 3. Filter Bar */}
-      <div className={`${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} p-4 sm:p-5 shadow-xs space-y-3`}>
+      {/* 3. Filter Bar (overflow visible + raised z-index so dropdowns open over the list below) */}
+      <div className="bg-white border border-slate-200 rounded-2xl relative z-30 !overflow-visible p-5 shadow-xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Company Filter (Select2) */}
           <div>
@@ -739,34 +793,44 @@ export default function CustomerRefundAmountPage() {
         </div>
       </div>
 
-      {/* 4. Refund List Table */}
-      <div className={`${isGlass ? 'dashboard-card-glass rounded-2xl' : 'bg-white border border-slate-200 rounded-xl'} shadow-xs overflow-hidden`}>
-        {/* Table Toolbar */}
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Customer Refund List ({filteredRecords.length})
-            </span>
+      {/* 4. Refund List Table (same style as Cost Records list) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 m-0">
+              Refund Records ({filteredRecords.length})
+            </h3>
+            <p className="text-xs text-slate-500 m-0">
+              All refunds returned to customers.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition-colors cursor-pointer"
             >
               <FileSpreadsheet size={14} className="text-emerald-600" />
               <span>Export</span>
             </button>
+            <Link
+              href={`${(pathname || '').replace(/\/$/, '')}/history`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
+              title="View full refund history"
+            >
+              <History size={13} />
+              <span>History</span>
+            </Link>
           </div>
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0b4da2] text-white text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">
-                <th className="py-3 px-4">#</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider whitespace-nowrap">
+                <th className="py-3 px-4">SL</th>
                 <th className="py-3 px-4">Date</th>
                 <th className="py-3 px-4">Customer Name</th>
                 <th className="py-3 px-4">Passport No</th>
@@ -801,9 +865,11 @@ export default function CustomerRefundAmountPage() {
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((r, idx) => (
+                pagedRecords.map((r, idx) => (
                   <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{idx + 1}</td>
+                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500">
+                      {(refundCurrentPage - 1) * REFUND_PAGE_SIZE + idx + 1}
+                    </td>
                     <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-600">
                       {r.refund_date}
                     </td>
@@ -891,6 +957,49 @@ export default function CustomerRefundAmountPage() {
             </tbody>
           </table>
         </div>
+
+        {filteredRecords.length > REFUND_PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+            <span>
+              Showing {(refundCurrentPage - 1) * REFUND_PAGE_SIZE + 1}–
+              {Math.min(refundCurrentPage * REFUND_PAGE_SIZE, filteredRecords.length)} of {filteredRecords.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setRefundPage(refundCurrentPage - 1)}
+                disabled={refundCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              {Array.from({ length: refundTotalPages }, (_, i) => i + 1).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setRefundPage(n)}
+                  className={`min-w-[28px] h-7 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                    n === refundCurrentPage
+                      ? 'bg-[#0b4da2] border-[#0b4da2] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setRefundPage(refundCurrentPage + 1)}
+                disabled={refundCurrentPage === refundTotalPages}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next page"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 5. REFUND FORM MODAL */}
@@ -1020,36 +1129,22 @@ export default function CustomerRefundAmountPage() {
                   </div>
                 </div>
 
-                {/* Purpose */}
+                {/* Purpose (written manually) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
                     Purpose / Reason <span className="text-rose-500">*</span>
                   </label>
-                  <select
+                  <input
+                    type="text"
                     value={formPurpose}
                     onChange={(e) => setFormPurpose(e.target.value)}
+                    placeholder="Write the reason for this refund..."
                     className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                  >
-                    {REFUND_PURPOSES.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                    <option value="Other">Other Adjustment / Custom Reason</option>
-                  </select>
-
-                  {formPurpose === 'Other' && (
-                    <input
-                      type="text"
-                      value={formCustomPurpose}
-                      onChange={(e) => setFormCustomPurpose(e.target.value)}
-                      placeholder="Specify reason..."
-                      className="mt-2 w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                    />
-                  )}
+                    required
+                  />
                 </div>
 
-                {/* Payment Method & Bank Name */}
+                {/* Payment Method & Voucher Reference */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
@@ -1070,39 +1165,6 @@ export default function CustomerRefundAmountPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                      Bank Name
-                    </label>
-                    <select
-                      value={formBank}
-                      onChange={(e) => setFormBank(e.target.value)}
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                    >
-                      {MALAYSIAN_BANKS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Bank Account No & Voucher Reference */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                      Account No / Ref
-                    </label>
-                    <input
-                      type="text"
-                      value={formAccountNo}
-                      onChange={(e) => setFormAccountNo(e.target.value)}
-                      placeholder="Account or transaction reference..."
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
                       Voucher Reference No
                     </label>
                     <input
@@ -1111,6 +1173,47 @@ export default function CustomerRefundAmountPage() {
                       onChange={(e) => setFormReceiptNo(e.target.value)}
                       placeholder="REF-XXXXXX"
                       className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Fields that depend on the payment method */}
+                <div className={`grid grid-cols-1 ${isBankMethod ? 'sm:grid-cols-2' : ''} gap-3.5 bg-slate-50/70 border border-slate-200 rounded-xl p-3`}>
+                  {isBankMethod && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+                        Bank <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={formBank}
+                        onChange={(e) => setFormBank(e.target.value)}
+                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      >
+                        <option value="">Select bank...</option>
+                        {bankOptions.map((label) => (
+                          <option key={label} value={label}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      {banks.length === 0 && (
+                        <p className="text-[10px] text-amber-700 mt-1 m-0">
+                          No banks yet. Add banks in Super Admin → Bank Settings.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+                      {referenceField.label}
+                    </label>
+                    <input
+                      type="text"
+                      value={formAccountNo}
+                      onChange={(e) => setFormAccountNo(e.target.value)}
+                      placeholder={referenceField.placeholder}
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>

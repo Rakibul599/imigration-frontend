@@ -454,7 +454,7 @@ function CustomersContent() {
                       <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <div className="w-7 h-7 border-2 border-[#22a34a] border-t-transparent rounded-full animate-spin" />
-                          <span>Loading customer directory from MySQL database...</span>
+                          <span>Loading customer directory...</span>
                         </div>
                       </td>
                     </tr>

@@ -745,7 +745,7 @@ export default function SuperAdminSettingsPage() {
 
     const isAll = targetKeys.length === cleanableModules.length;
     const confirmMessage = isAll
-      ? '⚠️ DANGER: You have selected ALL operational modules across the system!\n\nThis will permanently delete companies, customers, employees, salaries, wallets, attendances, and transactions.\n\n🛡️ GUARANTEE: All Service Cards and Stat Cards are 100% protected and will NOT be deleted (card values simply reset to 0).\n🛡️ Super Admin access credentials (admin / superadmin2026) are permanently preserved.\n\nAre you sure you want to proceed?'
+      ? '⚠️ DANGER: You have selected ALL operational modules across the system!\n\nThis will permanently delete companies, customers, employees, salaries, wallets, attendances, and transactions.\n\n🛡️ GUARANTEE: All Service Cards and Stat Cards are 100% protected and will NOT be deleted (card values simply reset to 0).\n🛡️ Super Admin accounts are permanently preserved.\n\nAre you sure you want to proceed?'
       : `⚠️ Confirm Selective Database Cleanup:\n\nYou have selected ${targetKeys.length} module(s) to permanently delete:\n• ${selectedModuleNames.join('\n• ')}\n\n🛡️ All Service Cards and Stat Cards are 100% protected and cannot be deleted.\nAll non-selected database tables will remain completely safe.\n\nProceed with deleting the selected data?`;
 
     if (!confirm(confirmMessage)) {
@@ -1753,7 +1753,7 @@ export default function SuperAdminSettingsPage() {
                   Selective Database &amp; System Data Cleanup
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed m-0">
-                  Select the specific modules or tables you wish to clean below. Only the checked items will be permanently deleted from the MySQL database and file storage.
+                  Select the specific modules or tables you wish to clean below. Only the checked items will be permanently deleted from the database and file storage.
                 </p>
               </div>
             </div>
@@ -1776,7 +1776,7 @@ export default function SuperAdminSettingsPage() {
                   <span>Super Admin Access Guaranteed</span>
                 </div>
                 <p className="m-0 text-amber-800 text-[11px] leading-relaxed">
-                  Super Administrator credentials (<code>admin</code> / <code>superadmin2026</code>) and Laravel migrations are protected and preserved.
+                  Super Administrator accounts and system tables are protected and preserved.
                 </p>
               </div>
             </div>

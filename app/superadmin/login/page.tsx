@@ -6,24 +6,29 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
-  Info,
   KeyRound,
-  Lock,
   Mail,
-  Shield,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { setSuperAdminUser, AuthUser } from '@/lib/auth';
 
-const SUPER_ADMIN_USER = 'admin';
-const SUPER_ADMIN_PASS = 'admin';
+const SUCCESS_MESSAGE = 'Signed in successfully. Opening your dashboard...';
+const REDIRECT_TO = '/companies';
+
+const HIGHLIGHTS = [
+  { icon: Building2, title: 'Companies', text: 'Manage employers and their services' },
+  { icon: Users, title: 'Customers & Staff', text: 'Workers, agents and employees in one place' },
+  { icon: Wallet, title: 'Finance', text: 'Deposits, refunds, costs and profit' },
+];
 
 export default function SuperAdminLoginPage() {
   const router = useRouter();
@@ -34,12 +39,6 @@ export default function SuperAdminLoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const handleQuickFill = () => {
-    setEmail(SUPER_ADMIN_USER);
-    setPassword(SUPER_ADMIN_PASS);
-    setErrorMsg('');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -48,17 +47,16 @@ export default function SuperAdminLoginPage() {
 
     const cleanInput = email.trim().toLowerCase();
 
-    // 1. Explicitly prevent Employees & MasterAdmins from attempting to access SuperAdmin console
-    if (cleanInput.startsWith('emp-') || cleanInput.includes('demo') || cleanInput === 'masteradmin' || cleanInput.includes('master')) {
+    // Employees and Master Admins have their own login portals.
+    if (cleanInput.startsWith('emp-') || cleanInput.includes('master')) {
       setIsLoading(false);
-      setErrorMsg('Access Denied: Employee and Master Admin accounts are strictly forbidden from logging into the Super Admin console. Please use your authorized login portal.');
+      setErrorMsg('This account cannot sign in here. Please use your own login portal.');
       return;
     }
 
     const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
     try {
-      // Call Laravel Backend API Auth endpoint
       const res = await fetch(`${apiBase}/superadmin/login`, {
         method: 'POST',
         headers: {
@@ -87,213 +85,187 @@ export default function SuperAdminLoginPage() {
         };
         setSuperAdminUser(superAdminUser, data.token);
 
-        setSuccessMsg('Authentication verified. Opening employer companies directory...');
+        setSuccessMsg(SUCCESS_MESSAGE);
         setTimeout(() => {
-          router.push('/companies');
+          router.push(REDIRECT_TO);
         }, 500);
         return;
-      } else if (data && !data.success) {
-        setIsLoading(false);
-        setErrorMsg(data.message || 'Invalid Super Admin credentials. Please check your username & password.');
-        return;
       }
-    } catch {
-      // Backend temporarily unreachable, check offline fallback for root administrator only
-    }
 
-    // Strict offline fallback for root Super Administrator credentials ONLY!
-    const isValid =
-      (cleanInput === 'admin' && (password === 'admin' || password === 'superadmin2026')) ||
-      (cleanInput === 'superadmin' && (password === 'admin' || password === 'superadmin2026')) ||
-      (cleanInput === 'superadmin@agency.gov.my' && (password === 'superadmin2026' || password === 'admin'));
-
-    if (isValid) {
-      const fallbackUser: AuthUser = {
-        id: 1,
-        employee_code: 'superadmin',
-        username: email.trim(),
-        name: 'Super Administrator',
-        email: email.trim(),
-        role: 'SUPER_ADMIN',
-        assigned_companies: ['*'],
-        permissions: {
-          can_create: true,
-          can_edit: true,
-          can_delete: true,
-        },
-      };
-      setSuperAdminUser(fallbackUser);
-
-      setSuccessMsg('Authentication verified. Opening employer companies directory...');
-      setTimeout(() => {
-        router.push('/companies');
-      }, 500);
-    } else {
       setIsLoading(false);
-      setErrorMsg('Invalid Super Admin credentials. Only authorized Super Administrators can access this console.');
+      setErrorMsg(data?.message || 'Invalid username or password.');
+    } catch {
+      setIsLoading(false);
+      setErrorMsg('Cannot reach the server right now. Please try again in a moment.');
     }
   };
 
   return (
-    <main className="min-h-screen bg-[#f1f4f8] flex flex-col justify-between text-slate-900 font-sans">
+    <main className="min-h-screen bg-[#eef2f8] flex flex-col justify-between text-slate-900">
       <Navbar />
 
-      {/* Main Authentication Area matching frontend login */}
-      <div className="flex-1 py-8 sm:py-12 px-4 relative overflow-hidden flex flex-col items-center justify-center">
-        {/* Subtle background decoration */}
+      <div className="flex-1 py-10 sm:py-14 px-4 relative overflow-hidden flex items-center justify-center">
         <div
-          className="absolute inset-0 pointer-events-none opacity-40 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:28px_28px]"
+          className="absolute inset-0 pointer-events-none opacity-50 bg-[radial-gradient(#0b4da21a_1px,transparent_1px)] bg-[size:22px_22px]"
           aria-hidden="true"
         />
-        <div
-          className="absolute top-1/4 -left-32 w-96 h-96 bg-blue-200/35 rounded-full blur-3xl pointer-events-none"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute bottom-1/4 -right-32 w-96 h-96 bg-emerald-200/35 rounded-full blur-3xl pointer-events-none"
-          aria-hidden="true"
-        />
+        <div className="absolute -top-24 -left-24 w-[28rem] h-[28rem] bg-blue-300/30 rounded-full blur-3xl pointer-events-none" aria-hidden="true" />
+        <div className="absolute -bottom-24 -right-24 w-[28rem] h-[28rem] bg-indigo-300/30 rounded-full blur-3xl pointer-events-none" aria-hidden="true" />
 
-        {/* The White Card matching frontend login form */}
-        <div className="w-full max-w-[500px] bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden relative z-10">
-          {/* Malaysian Government Blue Gradient Header */}
-          <div className="bg-gradient-to-r from-[#072a6b] via-[#093a8e] to-[#0c4da2] text-white p-6 sm:p-7 relative overflow-hidden">
-            <div className="flex items-center justify-between gap-4 mb-3">
-              <div className="w-12 h-12 bg-white rounded-2xl p-2 flex items-center justify-center shrink-0 shadow-md">
-                <ShieldCheck size={28} className="text-[#0b4da2]" />
+        <div className="w-full max-w-4xl relative z-10 font-sans grid md:grid-cols-[1fr_1.05fr] bg-white rounded-[28px] shadow-[0_30px_80px_-25px_rgba(7,42,107,0.35)] border border-white overflow-hidden">
+          {/* Brand panel */}
+          <div className="hidden md:flex flex-col justify-between bg-gradient-to-br from-[#061f52] via-[#0a3a8a] to-[#1160c4] text-white p-9 relative overflow-hidden">
+            <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full border border-white/10" aria-hidden="true" />
+            <div className="absolute -bottom-20 -left-10 w-64 h-64 rounded-full bg-white/5" aria-hidden="true" />
+
+            <div className="relative">
+              <div className="inline-flex items-center gap-2.5">
+                <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center backdrop-blur-sm">
+                  <ShieldCheck size={22} className="text-white" />
+                </div>
+                <div>
+                  <p className="text-lg font-extrabold tracking-wide m-0 leading-none">ACCO</p>
+                  <p className="text-[11px] text-blue-100/80 m-0 mt-1">Administration Console</p>
+                </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full uppercase">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Root Administrator
-              </span>
+
+              <h2 className="text-[26px] font-extrabold leading-tight mt-10 mb-3 text-white">
+                Everything you manage,
+                <br />
+                in one secure place.
+              </h2>
+              <p className="text-sm text-blue-100/85 leading-relaxed m-0">
+                Sign in to oversee companies, customers, staff and finances across the whole system.
+              </p>
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white m-0 leading-snug">
-              Super Admin Sign In
+            <ul className="relative mt-10 space-y-3 list-none p-0 m-0">
+              {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex items-center gap-3 rounded-2xl bg-white/[0.07] border border-white/10 px-4 py-3">
+                  <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <Icon size={17} className="text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold m-0 text-white">{title}</p>
+                    <p className="text-[11.5px] text-blue-100/75 m-0 truncate">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Form panel */}
+          <div className="p-7 sm:p-10 flex flex-col justify-center">
+            <div className="md:hidden flex items-center gap-2.5 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-[#0b4da2] flex items-center justify-center">
+                <ShieldCheck size={20} className="text-white" />
+              </div>
+              <p className="text-lg font-extrabold text-[#0b4da2] m-0">ACCO</p>
+            </div>
+
+            <span className="inline-flex w-fit items-center gap-1.5 bg-blue-50 text-[#0b4da2] border border-blue-100 text-[10.5px] font-bold tracking-wider px-2.5 py-1 rounded-full uppercase">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0b4da2]" />
+              Super Admin
+            </span>
+            <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-slate-900 mt-3 mb-1.5">
+              Welcome back
             </h1>
-            <p className="text-xs text-blue-100/90 tracking-wide mt-1.5 font-medium m-0">
-              Super Administrator Control Console
-            </p>
-          </div>
+            <p className="text-sm text-slate-500 m-0">Sign in with your administrator account to continue.</p>
 
-          {/* Quick Fill Banner */}
-          <div className="bg-amber-50 border-b border-amber-200/80 px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900">
-            <div className="flex items-center gap-2">
-              <Sparkles size={16} className="text-amber-600 shrink-0" />
-              <span>
-                <strong>Demo Access:</strong> User: <code className="bg-amber-100 px-1 py-0.5 rounded font-mono font-bold text-amber-950">admin</code> • Pass: <code className="bg-amber-100 px-1 py-0.5 rounded font-mono font-bold text-amber-950">admin</code>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="text-[11px] bg-amber-200 hover:bg-amber-300 text-amber-950 px-2.5 py-1 rounded-md font-bold transition-colors shrink-0 cursor-pointer border-0"
-            >
-              Auto Fill
-            </button>
-          </div>
+            <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
+              {errorMsg && (
+                <div className="p-3.5 rounded-xl flex items-start gap-2.5 text-[13px] font-medium bg-rose-50 border border-rose-200 text-rose-800">
+                  <ShieldAlert size={17} className="text-rose-600 shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 sm:p-7 flex flex-col gap-4">
-            {errorMsg && (
-              <div className="p-3.5 rounded-xl flex items-start gap-2.5 text-xs font-semibold bg-red-50 border border-red-200 text-red-800 animate-in fade-in">
-                <ShieldAlert size={17} className="text-red-600 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+              {successMsg && (
+                <div className="p-3.5 rounded-xl flex items-start gap-2.5 text-[13px] font-medium bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  <CheckCircle2 size={17} className="text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
 
-            {successMsg && (
-              <div className="p-3.5 rounded-xl flex items-start gap-2.5 text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 animate-in fade-in">
-                <CheckCircle2 size={17} className="text-emerald-600 shrink-0 mt-0.5" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            <div>
-              <label className="text-xs font-bold text-slate-800 block mb-1.5">
-                Admin Email / Username
-              </label>
-              <div className="relative">
-                <Mail size={16} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. admin"
-                  className="w-full h-11 pl-10 pr-3 border border-slate-300 rounded-xl text-xs text-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 font-mono shadow-2xs"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-800">
-                  Security Password
+              <div>
+                <label htmlFor="admin-username" className="text-[13px] font-semibold text-slate-700 block mb-1.5">
+                  Email or username
                 </label>
-                <span className="text-[10px] text-slate-400 font-mono">Restricted Access</span>
+                <div className="relative">
+                  <Mail size={17} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-username"
+                    type="text"
+                    required
+                    autoFocus
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email or username"
+                    className="w-full h-12 pl-11 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0b4da2] focus:ring-4 focus:ring-[#0b4da2]/10 transition-all"
+                  />
+                </div>
               </div>
-              <div className="relative">
-                <KeyRound size={16} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full h-11 pl-10 pr-10 border border-slate-300 rounded-xl text-xs text-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400 font-mono shadow-2xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer bg-transparent border-0"
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
 
-            <div className="pt-2 flex flex-col gap-2.5">
+              <div>
+                <label htmlFor="admin-password" className="text-[13px] font-semibold text-slate-700 block mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <KeyRound size={17} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full h-12 pl-11 pr-11 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0b4da2] focus:ring-4 focus:ring-[#0b4da2]/10 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0b4da2] p-1 cursor-pointer bg-transparent border-0"
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-12 bg-[#0b4da2] hover:bg-[#083c80] text-white font-bold text-xs tracking-wider uppercase rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60"
+                className="mt-2 w-full h-12 bg-gradient-to-r from-[#0a3a8a] to-[#1160c4] hover:from-[#082f70] hover:to-[#0b4da2] text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-blue-900/20 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {isLoading ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>AUTHENTICATING...</span>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Signing in...</span>
                   </>
                 ) : (
                   <>
-                    <span>ENTER SUPER ADMIN PANEL</span>
-                    <ArrowRight size={15} />
+                    <span>Sign in</span>
+                    <ArrowRight size={16} />
                   </>
                 )}
               </button>
-            </div>
+            </form>
 
-            <div className="bg-blue-50/80 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-3 text-xs text-blue-900 leading-relaxed mt-1">
-              <Info size={19} className="text-blue-600 shrink-0 mt-0.5" />
-              <p className="m-0 text-blue-900 font-normal">
-                This console allows privileged administrative access to manage employer organizations, foreign workers, and system configurations.
-              </p>
+            <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+              <Link
+                href="/companies"
+                className="inline-flex items-center gap-1.5 text-slate-500 hover:text-[#0b4da2] font-semibold transition-colors no-underline"
+              >
+                <ArrowLeft size={14} />
+                <span>Back to website</span>
+              </Link>
+              <span className="flex items-center gap-1.5 text-slate-400">
+                <ShieldCheck size={14} className="text-emerald-500" />
+                <span>Secure sign-in</span>
+              </span>
             </div>
-          </form>
-
-          {/* Card Footer */}
-          <div className="bg-slate-50 border-t border-slate-100 px-6 py-3.5 flex items-center justify-between text-xs text-slate-500">
-            <Link
-              href="/companies"
-              className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 font-semibold transition-colors no-underline"
-            >
-              <ArrowLeft size={14} />
-              <span>Return to Public Directory</span>
-            </Link>
-            <span className="flex items-center gap-1 text-slate-400">
-              <ShieldCheck size={14} className="text-emerald-500" />
-              <span>256-bit SSL Protected</span>
-            </span>
           </div>
         </div>
       </div>

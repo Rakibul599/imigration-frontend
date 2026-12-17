@@ -721,7 +721,6 @@ export default function SuperAdminLayout({
       <div className="top-strip z-50 print:hidden">
         <span>Official Super Administrator Portal</span>
         <div className="flex items-center gap-4">
-          <span className="hidden sm:inline">Server: Laravel 11 API (MySQL Connected)</span>
           <Link
             href="/companies"
             className="inline-flex items-center gap-1 text-amber-300 hover:text-white font-bold transition-colors no-underline text-xs"
@@ -1229,10 +1228,6 @@ export default function SuperAdminLayout({
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs px-3 py-1.5 rounded-full font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Backend MySQL Active</span>
-              </div>
 
               <Link
                 href="/companies"
@@ -1251,7 +1246,7 @@ export default function SuperAdminLayout({
           {/* White Footer */}
           <footer className="border-t border-slate-200 bg-white py-4 px-8 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 print:hidden">
             <span>Super Administrator Management Portal</span>
-            <span className="font-mono text-[11px] text-slate-400">Laravel 11 REST API • MySQL Connected</span>
+            <span className="text-[11px] text-slate-400">&copy; {new Date().getFullYear()} ACCO</span>
           </footer>
         </div>
       </div>
