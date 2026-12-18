@@ -20,7 +20,8 @@ import {
   ShieldCheck,
   Scale,
 } from 'lucide-react';
-import { getMasterAdminUser } from '@/lib/auth';
+import { getCurrentUser, getMasterAdminUser } from '@/lib/auth';
+import { useEmployeePanelAccess } from '@/lib/employeePanelAccess';
 
 interface EmployeeDocument {
   name: string;
@@ -45,7 +46,7 @@ interface EmployeeItem {
 }
 
 interface AdminWorkingAgreementsManagementProps {
-  portalType?: 'superadmin' | 'masteradmin';
+  portalType?: 'superadmin' | 'masteradmin' | 'employee';
   adminName?: string;
 }
 
@@ -70,7 +71,10 @@ export default function AdminWorkingAgreementsManagement({
 
   // Navigation path helpers
   const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
-  const newAgreementUrl = portalType === 'masteradmin'
+  const access = useEmployeePanelAccess('agreement', portalType === 'employee');
+  const newAgreementUrl = portalType === 'employee'
+    ? '/employee/working-agreement/new'
+    : portalType === 'masteradmin'
     ? '/masteradmin/employees/working-agreement/new'
     : isDedicatedSuperadmin
     ? '/employees/working-agreement/new'
@@ -84,8 +88,8 @@ export default function AdminWorkingAgreementsManagement({
         const data = await res.json();
         if (Array.isArray(data)) {
           let finalData = data;
-          if (portalType === 'masteradmin') {
-            const user = getMasterAdminUser();
+          if (portalType === 'masteradmin' || portalType === 'employee') {
+            const user = portalType === 'employee' ? getCurrentUser() : getMasterAdminUser();
             const scope = Array.isArray(user?.assigned_companies) ? user!.assigned_companies : [];
             if (scope.length > 0 && !scope.includes('*')) {
               finalData = data.filter((emp: any) => {
@@ -102,7 +106,7 @@ export default function AdminWorkingAgreementsManagement({
     } finally {
       setIsLoading(false);
     }
-  }, [apiBase]);
+  }, [apiBase, portalType]);
 
   useEffect(() => {
     loadData();
@@ -202,6 +206,7 @@ export default function AdminWorkingAgreementsManagement({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {access.create && (
           <Link
             href={newAgreementUrl}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0b4da2] hover:bg-[#083a7c] text-white shadow-sm transition no-underline cursor-pointer border-0 active:scale-[0.98]"
@@ -209,6 +214,7 @@ export default function AdminWorkingAgreementsManagement({
             <Plus size={15} />
             <span>New Working Agreement</span>
           </Link>
+          )}
         </div>
       </div>
 
@@ -410,6 +416,7 @@ export default function AdminWorkingAgreementsManagement({
                           </button>
 
                           {/* Create / Edit Page Link */}
+                          {(isIssued ? access.edit : access.create) && (
                           <Link
                             href={`${newAgreementUrl}?employee_code=${emp.employee_code}`}
                             title={isIssued ? 'Update Agreement Terms' : 'Draft Working Agreement'}
@@ -418,6 +425,7 @@ export default function AdminWorkingAgreementsManagement({
                             <FileSignature size={13} />
                             <span>{isIssued ? 'Edit' : 'Create'}</span>
                           </Link>
+                          )}
                         </div>
                       </td>
                     </tr>

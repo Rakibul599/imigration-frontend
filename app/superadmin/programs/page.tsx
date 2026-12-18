@@ -49,7 +49,8 @@ import {
 import { CustomerRecord, fetchCustomers } from '@/lib/customerStorage';
 import { Company } from '@/lib/companies';
 import { getStoredCompanies, fetchCompaniesFromBackend } from '@/lib/companyStorage';
-import { getMasterAdminUser } from '@/lib/auth';
+import { getCurrentUser, getMasterAdminUser } from '@/lib/auth';
+import { useEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import ProgramCustomersContent from '@/components/ProgramCustomersContent';
 
 export type ProgramsTabId = 'programs' | 'customers';
@@ -74,7 +75,8 @@ function ProgramsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : '';
+  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : pathname.startsWith('/employee') ? '/employee' : '';
+  const access = useEmployeePanelAccess('programs', rootPath === '/employee');
   const tabParam = searchParams.get('tab');
   const statusParam = searchParams.get('status');
   const isOnlyListView = searchParams.get('view') === 'only_list';
@@ -155,8 +157,8 @@ function ProgramsPageContent() {
       ]);
 
       let finalCusts = custData || [];
-      if (rootPath === '/masteradmin') {
-        const user = getMasterAdminUser();
+      if (rootPath === '/masteradmin' || rootPath === '/employee') {
+        const user = rootPath === '/employee' ? getCurrentUser() : getMasterAdminUser();
         const scope = Array.isArray(user?.assigned_companies) ? user!.assigned_companies : [];
         if (scope.length > 0 && !scope.includes('*')) {
           finalCusts = finalCusts.filter((c) =>
@@ -447,6 +449,7 @@ function ProgramsPageContent() {
             <span>Manage Cards</span>
           </button>
 
+          {access.create && (
           <Link
             href={`${rootPath}/programs/create`}
             className="inline-flex items-center justify-center gap-2 h-10 px-4 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-xl transition-all shadow-sm hover:shadow whitespace-nowrap cursor-pointer"
@@ -454,6 +457,7 @@ function ProgramsPageContent() {
             <Plus size={15} className="shrink-0" />
             <span>Create Program</span>
           </Link>
+          )}
         </div>
       </div>
 
@@ -656,6 +660,7 @@ function ProgramsPageContent() {
                     ? 'No programs match the specified filter criteria. Try adjusting search or status filter.'
                     : 'Get started by creating your first workforce recruitment and deployment program.'}
                 </p>
+                {access.create && (
                 <div className="mt-5">
                   <Link
                     href={`${rootPath}/programs/create`}
@@ -665,6 +670,7 @@ function ProgramsPageContent() {
                     Create New Program
                   </Link>
                 </div>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -735,6 +741,7 @@ function ProgramsPageContent() {
                                 <Eye size={15} />
                               </Link>
 
+                              {access.edit && (
                               <Link
                                 href={`${rootPath}/programs/edit?id=${program.id}`}
                                 title="Edit Program"
@@ -742,7 +749,9 @@ function ProgramsPageContent() {
                               >
                                 <Edit2 size={15} />
                               </Link>
+                              )}
 
+                              {access.delete && (
                               <button
                                 onClick={() => setDeleteConfirmId(program.id)}
                                 title="Delete Program"
@@ -750,6 +759,7 @@ function ProgramsPageContent() {
                               >
                                 <Trash2 size={15} />
                               </button>
+                              )}
                             </div>
                           </td>
                         </tr>

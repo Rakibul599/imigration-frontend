@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -249,24 +250,18 @@ export default function CustomerDepositAmountView({
     setTimeout(() => setNotification(null), 3500);
   };
 
-  // Permissions for employee
-  const custPerms = useMemo(() => {
-    return (
-      currentUser?.module_permissions?.customers || {
-        view: true,
-        create: true,
-        edit: true,
-        delete: false,
-        deposit_amount: true,
-      }
-    );
-  }, [currentUser]);
+  // Employee panel permissions (View / Add / Edit) for Customer Deposit
+  const depositAccess = useMemo(
+    () =>
+      currentUser
+        ? getEmployeePanelAccess(currentUser, 'deposit')
+        : { view: true, create: false, edit: false, delete: false },
+    [currentUser]
+  );
 
-  const hasViewAccess =
-    portalType !== 'employee' ||
-    (custPerms.view !== false && custPerms.deposit_amount !== false);
-  const canCreate = portalType !== 'employee' || custPerms.create !== false;
-  const canEdit = portalType !== 'employee' || custPerms.edit !== false;
+  const hasViewAccess = portalType !== 'employee' || depositAccess.view;
+  const canCreate = portalType !== 'employee' || depositAccess.create;
+  const canEdit = portalType !== 'employee' || depositAccess.edit;
 
   // Company scoping for MasterAdmin & Employee
   const assignedList = useMemo(() => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -197,7 +198,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
   const inputClass =
     'w-full h-[38px] px-3 text-xs border border-slate-300 rounded-xl focus:border-[#0b4da2] focus:outline-hidden bg-white';
 
-  if (portalType === 'employee' && currentUser?.module_permissions?.customers?.documents === false) {
+  if (portalType === 'employee' && currentUser && !getEmployeePanelAccess(currentUser, 'documents').create) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>

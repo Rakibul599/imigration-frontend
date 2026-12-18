@@ -45,6 +45,12 @@ import {
 } from '@/lib/companyStatCards';
 import { DynamicCardIcon } from '@/components/DynamicCardIcon';
 import { getMasterAdminUser } from '@/lib/auth';
+import EmployeePanelPermissionsCard from '@/components/EmployeePanelPermissionsCard';
+import {
+  DEFAULT_PANEL_ACCESS,
+  EmployeePanelAccessMap,
+  normalizePanelAccess,
+} from '@/lib/employeePanelAccess';
 
 export interface EmployeeDocument {
   name: string;
@@ -165,6 +171,8 @@ export default function EmployeeFormFullPage({
 
   // Module permissions
   const [permissions, setPermissions] = useState<EmployeeModulePermissions>(DEFAULT_PERMISSIONS);
+  // Employee panel sidebar access (View / Add / Edit / Delete per page)
+  const [panelAccess, setPanelAccess] = useState<EmployeePanelAccessMap>(DEFAULT_PANEL_ACCESS);
 
   // Foreign Customer stat cards list for granular company card clearances
   const [companyStatCardsList, setCompanyStatCardsList] = useState<ForeignCustomerPermissionCard[]>(
@@ -233,6 +241,8 @@ export default function EmployeeFormFullPage({
             if (Array.isArray(emp.documents)) {
               setDocuments(emp.documents);
             }
+
+            setPanelAccess(normalizePanelAccess(emp.module_permissions));
 
             if (emp.module_permissions && typeof emp.module_permissions === 'object') {
               const compPerm = emp.module_permissions.companies || {};
@@ -737,6 +747,7 @@ export default function EmployeeFormFullPage({
           ...permissions.customers,
           cards: Array.isArray(permissions.companies.cards) ? permissions.companies.cards : ['*'],
         },
+        panel: panelAccess,
       },
       status,
       documents: documents.map((doc) => ({
@@ -1197,7 +1208,10 @@ export default function EmployeeFormFullPage({
           </div>
         </div>
 
-        {/* CARD 4: Operational & Sidebar Module Permissions */}
+        {/* Employee panel sidebar access */}
+        <EmployeePanelPermissionsCard value={panelAccess} onChange={setPanelAccess} />
+
+        {/* CARD 4: Services portal & company permissions */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2.5">
@@ -1205,7 +1219,7 @@ export default function EmployeeFormFullPage({
                 <ShieldCheck size={18} />
               </div>
               <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wider">
-                Operational Permissions &amp; Sidebar Access Control
+                Services Portal &amp; Company Access
               </h3>
             </div>
 

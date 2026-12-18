@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteCurrency } from '@/lib/currency';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -24,6 +25,8 @@ export default function FreeTrialDropdownButton({
   buttonText = 'Get Free Trial',
   className,
 }: FreeTrialDropdownButtonProps) {
+  // Prices are shown in the currency picked in the navbar.
+  const { format: formatPrice } = useSiteCurrency();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [dynamicPlans, setDynamicPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -338,7 +341,7 @@ export default function FreeTrialDropdownButton({
 
                   <div className="text-right shrink-0">
                     <div className="text-xs font-extrabold text-[#0b4da2]">
-                      {pkg.currency} {pkg.price}
+                      {formatPrice(pkg.price, pkg.currency)}
                     </div>
                     <div className="text-[10px] text-slate-400 group-hover/item:text-[#0b4da2] flex items-center justify-end gap-0.5 mt-0.5 font-semibold">
                       <span>Apply</span>

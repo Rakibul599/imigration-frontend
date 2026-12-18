@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, History } from 'lucide-react';
@@ -55,7 +56,7 @@ export default function CustomerDocumentHistoryView({ portalType, uploadPageRout
   const focusedCustomer = customerId ? historyCustomers[0] : undefined;
   const backHref = customerId ? `${uploadPageRoute}?customerId=${customerId}` : uploadPageRoute;
 
-  if (portalType === 'employee' && currentUser?.module_permissions?.customers?.documents === false) {
+  if (portalType === 'employee' && currentUser && !getEmployeePanelAccess(currentUser, 'documents').view) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>

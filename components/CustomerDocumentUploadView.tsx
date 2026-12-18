@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -211,7 +212,7 @@ export default function CustomerDocumentUploadView({
     [selectedCustomer, documents]
   );
 
-  if (portalType === 'employee' && currentUser && currentUser.module_permissions?.customers?.documents === false) {
+  if (portalType === 'employee' && currentUser && !getEmployeePanelAccess(currentUser, 'documents').view) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
         <ShieldAlert size={48} className="mx-auto text-amber-500 mb-3" />
@@ -395,6 +396,7 @@ export default function CustomerDocumentUploadView({
           emptyText="No documents uploaded for this customer yet."
           headerActions={
             <>
+              {(portalType !== 'employee' || getEmployeePanelAccess(currentUser, 'documents').create) && (
               <Link
                 href={`${documentsPageRoute}/add?customerId=${selectedCustomer.id}`}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
@@ -402,6 +404,7 @@ export default function CustomerDocumentUploadView({
                 <Plus size={14} />
                 <span>Add Document</span>
               </Link>
+              )}
               <Link
                 href={`${documentsPageRoute}/history?customerId=${selectedCustomer.id}`}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 no-underline transition-colors"

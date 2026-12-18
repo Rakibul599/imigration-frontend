@@ -5,20 +5,21 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Award,
+  Briefcase,
   Building2,
   Calendar,
   Camera,
-  ChevronDown,
   ChevronRight,
   Clock,
   DollarSign,
   ExternalLink,
   FileCheck,
+  FileSignature,
   FileSpreadsheet,
   FileText,
   Globe2,
   KeyRound,
-  LayoutDashboard,
+  Layers,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -46,6 +47,11 @@ import {
 } from '@/lib/companyStorage';
 import { getCurrentUser, logoutUser, AuthUser } from '@/lib/auth';
 import {
+  EmployeePanelSectionKey,
+  canOpenPanelPath,
+  normalizePanelAccess,
+} from '@/lib/employeePanelAccess';
+import {
   getStoredSettings,
   fetchSiteSettings,
   subscribeToSettingsChanges,
@@ -63,11 +69,7 @@ export default function EmployeeLayout({
   const pathname = usePathname();
   const router = useRouter();
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [companyMenuOpen, setCompanyMenuOpen] = useState(true);
-  const [customerMenuOpen, setCustomerMenuOpen] = useState(true);
-  const [attendanceMenuOpen, setAttendanceMenuOpen] = useState(true);
   const [isAuth, setIsAuth] = useState<boolean | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [permittedCompanyCount, setPermittedCompanyCount] = useState<number>(0);
@@ -93,19 +95,6 @@ export default function EmployeeLayout({
     });
     return unsub;
   }, []);
-
-  // Auto-expand menus when navigating
-  useEffect(() => {
-    if (pathname.startsWith('/employee/companies')) {
-      setCompanyMenuOpen(true);
-    }
-    if (pathname.startsWith('/employee/customers')) {
-      setCustomerMenuOpen(true);
-    }
-    if (pathname.startsWith('/employee/attendance') || pathname === '/employee/wallet') {
-      setAttendanceMenuOpen(true);
-    }
-  }, [pathname]);
 
   // Strictly verify employee authorization
   useEffect(() => {
@@ -195,193 +184,94 @@ export default function EmployeeLayout({
     router.push('/login');
   };
 
-  // Extract module permissions
-  const perms = useMemo(() => {
-    if (!currentUser) return null;
-    return (
-      currentUser.module_permissions || {
-        companies: { view: true },
-        customers: { view: true },
-        services: { view: true },
-        passwords: { view: false },
-      }
-    );
-  }, [currentUser]);
+  // Sidebar access for each section (View / Add / Edit / Delete per item)
+  const panelAccess = useMemo(
+    () => (currentUser ? normalizePanelAccess(currentUser.module_permissions) : null),
+    [currentUser]
+  );
 
-  // Build organized sidebar navigation sections matching Master Admin layout
+  // Flat sidebar: no collapsible groups
   const navSections = useMemo(() => {
-    interface EmployeeNavChild {
+    interface EmployeeNavItem {
       name: string;
       href: string;
       icon: any;
       badge?: string;
+      section?: EmployeePanelSectionKey;
     }
 
-    interface EmployeeNavItem {
-      name: string;
-      href?: string;
-      icon: any;
-      badge?: string;
-      isGroup?: boolean;
-      groupKey?: string;
-      children?: EmployeeNavChild[];
+    const canView = (key: EmployeePanelSectionKey) => Boolean(panelAccess?.[key]?.view);
+
+    const sections: Array<{ title: string; items: EmployeeNavItem[] }> = [];
+
+    const customerItems: EmployeeNavItem[] = [
+      { name: 'Add Foreign Customer', href: '/employee/customers/create', icon: UserPlus, section: 'add_customer' as const },
+      { name: 'Add Program', href: '/employee/programs', icon: Layers, section: 'programs' as const },
+      { name: 'Add Sector', href: '/employee/companies/sectors', icon: Briefcase, section: 'sectors' as const },
+      { name: 'Customer Deposit', href: '/employee/customers/deposit-amount', icon: DollarSign, section: 'deposit' as const },
+      { name: 'Customer Cost Amount', href: '/employee/customers/company-cost', icon: Receipt, section: 'cost' as const },
+      { name: 'Customer Refund Amount', href: '/employee/customers/refund-amount', icon: RotateCcw, section: 'refund' as const },
+      { name: 'Upload Document', href: '/employee/customers/documents', icon: Upload, section: 'documents' as const },
+    ].filter((item) => canView(item.section));
+
+    if (customerItems.length > 0) {
+      sections.push({ title: 'Foreign Customers', items: customerItems });
     }
 
-    const sections: Array<{
-      title: string;
-      items: EmployeeNavItem[];
-    }> = [];
+    if (canView('agreement')) {
+      sections.push({
+        title: 'Employee',
+        items: [{ name: 'Employee Agreement', href: '/employee/working-agreement', icon: FileSignature }],
+      });
+    }
 
-    // Section 1: Company, Employee & Worker Management (matching Master Admin structure)
-    const companyItems: EmployeeNavItem[] = [];
-
-    // 1. Companies Dashboard Group
-    if (perms?.companies?.view !== false) {
-      companyItems.push({
-        name: 'Companies Dashboard',
-        icon: LayoutDashboard,
-        isGroup: true,
-        groupKey: 'companies',
-        badge: permittedCompanyCount > 0 ? `${permittedCompanyCount}` : undefined,
-        children: [
-          {
-            name: 'Companies',
-            href: '/employee/companies',
-            icon: Building2,
-            badge: permittedCompanyCount > 0 ? `${permittedCompanyCount}` : undefined,
-          },
+    if (canView('attendance')) {
+      sections.push({
+        title: 'Attendance Management',
+        items: [
+          { name: 'Face & Attendance', href: '/employee/attendance', icon: Camera },
+          { name: 'Apply Leave', href: '/employee/attendance/apply-leave', icon: Calendar },
+          { name: 'Apply Holiday', href: '/employee/attendance/apply-holiday', icon: Award },
+          { name: 'Resignation Notice', href: '/employee/attendance/apply-resignation', icon: FileText },
+          { name: 'My Documents & Logs', href: '/employee/attendance/details', icon: FileCheck },
+          { name: 'My Wallet', href: '/employee/wallet', icon: Wallet },
         ],
       });
     }
 
-    // 2. Foreign Customer Management Group (Matching Master Admin / Super Admin)
-    if (perms?.customers?.view !== false) {
-      const customerChildren: EmployeeNavChild[] = [];
-
-      // Foreign Customer Dashboard
-      if (perms?.customers?.dashboard !== false) {
-        customerChildren.push({
-          name: 'Foreign Customer Dashboard',
-          href: '/employee/customers/dashboard',
-          icon: LayoutDashboard,
-        });
-      }
-
-      // Foreign Customer Wallet
-      if (perms?.customers?.wallet !== false) {
-        customerChildren.push({
-          name: 'Foreign Customer Wallet',
-          href: '/employee/customers/wallet',
-          icon: Wallet,
-        });
-      }
-
-      // Documents Upload
-      if (perms?.customers?.documents !== false) {
-        customerChildren.push({
-          name: 'Documents Upload',
-          href: '/employee/customers/documents',
-          icon: Upload,
-        });
-      }
-
-      if (customerChildren.length > 0) {
-        companyItems.push({
-          name: 'Foreign Customer Management',
-          icon: Users,
-          isGroup: true,
-          groupKey: 'customers',
-          badge: customerCount > 0 ? `${customerCount}` : undefined,
-          children: customerChildren,
-        });
-      }
-    }
-
-    // 3. Service Cards & Portal
-    if (perms?.services?.view !== false) {
-      companyItems.push({
-        name: 'Service Cards',
-        href: '/employee/services',
-        icon: Sparkles,
-      });
-    }
-
-    companyItems.push({
-      name: 'Services Portal',
-      href: '/companies',
-      icon: ExternalLink,
-      badge: 'Preview',
-    });
-
-    if (companyItems.length > 0) {
-      sections.push({
-        title: 'Company  employe and worker management',
-        items: companyItems,
-      });
-    }
-
-    // Section 2: Attendance Management (matching Master Admin structure)
     sections.push({
-      title: 'Attendance Management',
-      items: [
-        {
-          name: 'Attendance Management',
-          icon: Clock,
-          isGroup: true,
-          groupKey: 'attendance',
-          children: [
-            {
-              name: 'Face & Attendance',
-              href: '/employee/attendance',
-              icon: Camera,
-              badge: 'AI Bio',
-            },
-            {
-              name: 'Apply Leave',
-              href: '/employee/attendance/apply-leave',
-              icon: Calendar,
-            },
-            {
-              name: 'Apply Holiday',
-              href: '/employee/attendance/apply-holiday',
-              icon: Award,
-            },
-            {
-              name: 'Resignation Notice',
-              href: '/employee/attendance/apply-resignation',
-              icon: FileText,
-            },
-            {
-              name: 'My Documents & Logs',
-              href: '/employee/attendance/details',
-              icon: FileCheck,
-            },
-            {
-              name: 'My Wallet',
-              href: '/employee/wallet',
-              icon: Wallet,
-              badge: 'Pay',
-            },
-          ],
-        },
-      ],
-    });
-
-    // Section 3: Settings
-    sections.push({
-      title: 'Settings',
-      items: [
-        {
-          name: 'Change Password',
-          href: '/employee/change-password',
-          icon: KeyRound,
-          badge: 'Account',
-        },
-      ],
+      title: 'Account',
+      items: [{ name: 'Change Password', href: '/employee/change-password', icon: KeyRound }],
     });
 
     return sections;
-  }, [perms, permittedCompanyCount, customerCount]);
+  }, [panelAccess]);
+
+  // Longest matching link is the active one (so /employee/attendance does not
+  // stay active on /employee/attendance/apply-leave).
+  const activeHref = useMemo(() => {
+    let best = '';
+    navSections.forEach((section) =>
+      section.items.forEach((item) => {
+        if ((pathname === item.href || pathname.startsWith(`${item.href}/`)) && item.href.length > best.length) {
+          best = item.href;
+        }
+      })
+    );
+    return best;
+  }, [navSections, pathname]);
+
+  const isPathBlocked = Boolean(panelAccess && !canOpenPanelPath(panelAccess, pathname));
+
+  // The employee panel has no dashboard: its home is the first page in the sidebar.
+  const homeHref = navSections[0]?.items[0]?.href || '/employee/change-password';
+
+  useEffect(() => {
+    if (isAuth && pathname === '/employee') {
+      router.replace(homeHref);
+    }
+  }, [isAuth, pathname, homeHref, router]);
+
 
   if (isAuth === false) {
     return (
@@ -403,23 +293,10 @@ export default function EmployeeLayout({
   const sidebarBorder = siteSettings.sidebar_border_color || DEFAULT_SIDEBAR_STYLING.sidebar_border_color;
   const isDarkSidebar = isColorDark(sidebarBg);
 
-  const isGroupOpen = (groupKey?: string) => {
-    if (groupKey === 'companies') return companyMenuOpen;
-    if (groupKey === 'attendance') return attendanceMenuOpen;
-    return customerMenuOpen;
-  };
-
-  const toggleGroup = (groupKey?: string) => {
-    if (!sidebarOpen) setSidebarOpen(true);
-    if (groupKey === 'companies') setCompanyMenuOpen(!companyMenuOpen);
-    else if (groupKey === 'attendance') setAttendanceMenuOpen(!attendanceMenuOpen);
-    else setCustomerMenuOpen(!customerMenuOpen);
-  };
-
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans overflow-x-hidden">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans overflow-x-clip">
       {/* Top Strip matching official frontend */}
-      <div className="top-strip z-50">
+      <div className="top-strip z-50 sticky top-0 h-9">
         <span>Employee Operational Portal • Foreign Workers &amp; Employer Desk</span>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline">Clearance: {currentUser?.employee_code || 'EMP'}</span>
@@ -447,9 +324,7 @@ export default function EmployeeLayout({
             backgroundColor: sidebarBg,
             borderRightColor: sidebarBorder,
           }}
-          className={`hidden md:flex flex-col border-r transition-all duration-300 z-30 shrink-0 sticky top-0 h-[calc(100vh-36px)] ${
-            sidebarOpen ? 'w-64' : 'w-20'
-          }`}
+          className="hidden md:flex flex-col border-r z-30 shrink-0 sticky top-9 h-[calc(100vh-36px)] w-64"
         >
           {/* Sidebar Header */}
           <div
@@ -459,42 +334,31 @@ export default function EmployeeLayout({
             className="h-16 border-b flex items-center justify-between px-4"
           >
             <Link
-              href="/employee"
+              href={homeHref}
               className="flex items-center gap-3 no-underline text-inherit overflow-hidden"
             >
               <div className="w-10 h-10 rounded-xl bg-[#0b4da2] text-white flex items-center justify-center shrink-0 shadow-sm">
                 <Users size={20} className="text-yellow-400" />
               </div>
-              {sidebarOpen && (
-                <div className="truncate">
-                  <h2
-                    style={{ color: isDarkSidebar ? '#f8fafc' : '#0f172a' }}
-                    className="text-xs font-bold uppercase tracking-tight m-0 leading-tight"
-                  >
-                    Staff Portal
-                  </h2>
-                  <p
-                    style={{ color: isDarkSidebar ? '#93c5fd' : '#0b4da2' }}
-                    className="text-[11px] font-semibold m-0 leading-tight"
-                  >
-                    Workforce Desk
-                  </p>
-                </div>
-              )}
+              <div className="truncate">
+                <h2
+                  style={{ color: isDarkSidebar ? '#f8fafc' : '#0f172a' }}
+                  className="text-xs font-bold uppercase tracking-tight m-0 leading-tight"
+                >
+                  Staff Portal
+                </h2>
+                <p
+                  style={{ color: isDarkSidebar ? '#93c5fd' : '#0b4da2' }}
+                  className="text-[11px] font-semibold m-0 leading-tight"
+                >
+                  Workforce Desk
+                </p>
+              </div>
             </Link>
-
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              style={{ color: sidebarText }}
-              className="hidden lg:flex p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer bg-transparent border-0 transition-colors opacity-70 hover:opacity-100"
-              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            >
-              {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-            </button>
           </div>
 
           {/* User Profile Card */}
-          {sidebarOpen && currentUser && (
+          {currentUser && (
             <div
               style={{
                 backgroundColor: isDarkSidebar ? 'rgba(255,255,255,0.06)' : 'rgba(11,77,162,0.06)',
@@ -548,147 +412,24 @@ export default function EmployeeLayout({
           >
             {navSections.map((section) => (
               <div key={section.title}>
-                {sidebarOpen && (
-                  <p
-                    style={{
-                      color: isDarkSidebar ? 'rgba(255,255,255,0.45)' : sidebarText,
-                      opacity: isDarkSidebar ? 1 : 0.7,
-                    }}
-                    className="text-[10px] font-bold uppercase tracking-wider px-3 mb-2"
-                  >
-                    {section.title}
-                  </p>
-                )}
+                <p
+                  style={{
+                    color: isDarkSidebar ? 'rgba(255,255,255,0.45)' : sidebarText,
+                    opacity: isDarkSidebar ? 1 : 0.7,
+                  }}
+                  className="text-[10px] font-bold uppercase tracking-wider px-3 mb-2"
+                >
+                  {section.title}
+                </p>
                 <nav className="space-y-1">
                   {section.items.map((link) => {
                     const Icon = link.icon;
-
-                    if (link.isGroup) {
-                      const isChildActive = link.children?.some(
-                        (child) =>
-                          pathname === child.href ||
-                          (child.href === '/employee/companies' && pathname.startsWith('/employee/companies')) ||
-                          (child.href.includes('/customers/') && pathname.includes('/customers/')) ||
-                          pathname.startsWith(child.href)
-                      );
-                      const groupOpen = isGroupOpen(link.groupKey);
-
-                      return (
-                        <div key={link.name} className="space-y-0.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleGroup(link.groupKey)}
-                            style={{
-                              color: isChildActive
-                                ? sidebarActiveText
-                                : isDarkSidebar
-                                ? 'rgba(255,255,255,0.85)'
-                                : sidebarText,
-                              backgroundColor: isChildActive
-                                ? isDarkSidebar
-                                  ? 'rgba(255,255,255,0.08)'
-                                  : sidebarActiveBg
-                                : 'transparent',
-                            }}
-                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border-0 ${
-                              !isChildActive ? 'hover:bg-black/5 dark:hover:bg-white/5' : ''
-                            }`}
-                            title={!sidebarOpen ? link.name : undefined}
-                          >
-                            <Icon size={17} className="shrink-0" />
-                            {sidebarOpen && (
-                              <>
-                                <span className="flex-1 text-left truncate">{link.name}</span>
-                                <div className="flex items-center gap-1.5 shrink-0 ml-1">
-                                  {link.badge && (
-                                    <span
-                                      style={{
-                                        backgroundColor: sidebarActiveBg,
-                                        color: sidebarActiveText,
-                                      }}
-                                      className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
-                                    >
-                                      {link.badge}
-                                    </span>
-                                  )}
-                                  <ChevronDown
-                                    size={14}
-                                    className={`transition-transform duration-200 ${
-                                      groupOpen ? 'rotate-0' : '-rotate-90'
-                                    }`}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          </button>
-
-                          {/* Submenu links */}
-                          {sidebarOpen && groupOpen && (
-                            <div
-                              style={{ borderColor: sidebarBorder }}
-                              className="pl-4 pr-1 py-1 space-y-0.5 ml-3 border-l"
-                            >
-                              {link.children?.map((child) => {
-                                const ChildIcon = child.icon;
-                                const isChildItemActive =
-                                  pathname === child.href ||
-                                  (child.href === '/employee/customers' &&
-                                    (pathname === '/employee/customers' ||
-                                      pathname.startsWith('/employee/customers/edit') ||
-                                      pathname.startsWith('/employee/customers/view'))) ||
-                                  (child.href !== '/employee/customers' &&
-                                    child.href !== '/employee/companies' &&
-                                    pathname.startsWith(child.href));
-
-                                return (
-                                  <Link
-                                    key={child.href}
-                                    href={child.href}
-                                    style={{
-                                      backgroundColor: isChildItemActive ? sidebarActiveBg : 'transparent',
-                                      color: isChildItemActive
-                                        ? sidebarActiveText
-                                        : isDarkSidebar
-                                        ? 'rgba(255,255,255,0.75)'
-                                        : sidebarText,
-                                      fontWeight: isChildItemActive ? 700 : 500,
-                                    }}
-                                    className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors no-underline ${
-                                      !isChildItemActive ? 'hover:bg-black/5 dark:hover:bg-white/5' : ''
-                                    }`}
-                                  >
-                                    <ChildIcon size={14} className="shrink-0" />
-                                    <span className="truncate flex-1">{child.name}</span>
-                                    {child.badge && (
-                                      <span
-                                        style={{
-                                          backgroundColor: isChildItemActive
-                                            ? 'rgba(255,255,255,0.2)'
-                                            : sidebarActiveBg,
-                                          color: isChildItemActive ? sidebarActiveText : sidebarActiveText,
-                                        }}
-                                        className="text-[9px] font-bold px-1.5 py-0.2 rounded"
-                                      >
-                                        {child.badge}
-                                      </span>
-                                    )}
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    const isActive =
-                      pathname === link.href ||
-                      (link.href && link.href !== '/employee' && pathname.startsWith(link.href));
+                    const isActive = activeHref === link.href;
 
                     return (
                       <Link
-                        key={link.name}
-                        href={link.href || '#'}
+                        key={link.href}
+                        href={link.href}
                         style={{
                           backgroundColor: isActive ? sidebarActiveBg : 'transparent',
                           color: isActive
@@ -701,25 +442,9 @@ export default function EmployeeLayout({
                         className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs transition-colors no-underline ${
                           !isActive ? 'hover:bg-black/5 dark:hover:bg-white/5' : ''
                         }`}
-                        title={!sidebarOpen ? link.name : undefined}
                       >
                         <Icon size={17} className="shrink-0" />
-                        {sidebarOpen && (
-                          <div className="flex-1 flex items-center justify-between truncate">
-                            <span className="truncate">{link.name}</span>
-                            {link.badge && (
-                              <span
-                                style={{
-                                  backgroundColor: isActive ? 'rgba(255,255,255,0.2)' : sidebarActiveBg,
-                                  color: isActive ? sidebarActiveText : sidebarActiveText,
-                                }}
-                                className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
-                              >
-                                {link.badge}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        <span className="truncate">{link.name}</span>
                       </Link>
                     );
                   })}
@@ -735,13 +460,11 @@ export default function EmployeeLayout({
           >
             <button
               onClick={handleLogout}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors border-0 bg-transparent cursor-pointer ${
-                !sidebarOpen && 'justify-center'
-              }`}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors border-0 bg-transparent cursor-pointer"
               title="Sign Out"
             >
               <LogOut size={16} className="shrink-0" />
-              {sidebarOpen && <span>Sign Out</span>}
+              <span>Sign Out</span>
             </button>
           </div>
         </aside>
@@ -755,7 +478,7 @@ export default function EmployeeLayout({
             }}
             className="border-b px-4 py-3 flex items-center justify-between"
           >
-            <Link href="/employee" className="flex items-center gap-2.5 no-underline">
+            <Link href={homeHref} className="flex items-center gap-2.5 no-underline">
               <div className="w-8 h-8 rounded-lg bg-[#0b4da2] text-white flex items-center justify-center font-black">
                 <Users size={16} className="text-yellow-400" />
               </div>
@@ -802,102 +525,21 @@ export default function EmployeeLayout({
 
                   {section.items.map((item) => {
                     const Icon = item.icon;
-
-                    if (item.isGroup) {
-                      return (
-                        <div key={item.name} className="space-y-1">
-                          <button
-                            type="button"
-                            onClick={() => toggleGroup(item.groupKey)}
-                            style={{
-                              color: isDarkSidebar ? '#ffffff' : sidebarText,
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider bg-transparent border-0 cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2">
-                              <Icon size={15} />
-                              <span>{item.name}</span>
-                            </div>
-                            <ChevronDown
-                              size={14}
-                              className={`transition-transform duration-200 ${
-                                isGroupOpen(item.groupKey) ? 'rotate-0' : '-rotate-90'
-                              }`}
-                            />
-                          </button>
-
-                          {isGroupOpen(item.groupKey) && (
-                            <div
-                              style={{ borderColor: sidebarBorder }}
-                              className="pl-3 space-y-1 border-l ml-3"
-                            >
-                              {item.children?.map((child) => {
-                                const ChildIcon = child.icon;
-                                const isChildItemActive = pathname === child.href;
-
-                                return (
-                                  <Link
-                                    key={child.href}
-                                    href={child.href}
-                                    onClick={() => setMobileMenuOpen(false)}
-                                    style={{
-                                      backgroundColor: isChildItemActive ? sidebarActiveBg : 'transparent',
-                                      color: isChildItemActive ? sidebarActiveText : sidebarText,
-                                    }}
-                                    className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold no-underline"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <ChildIcon size={14} />
-                                      <span>{child.name}</span>
-                                    </div>
-                                    {child.badge && (
-                                      <span
-                                        style={{
-                                          backgroundColor: sidebarActiveBg,
-                                          color: sidebarActiveText,
-                                        }}
-                                        className="text-[9px] font-bold px-1.5 py-0.2 rounded"
-                                      >
-                                        {child.badge}
-                                      </span>
-                                    )}
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    const isActive = pathname === item.href;
+                    const isActive = activeHref === item.href;
 
                     return (
                       <Link
-                        key={item.name}
-                        href={item.href || '#'}
+                        key={item.href}
+                        href={item.href}
                         onClick={() => setMobileMenuOpen(false)}
                         style={{
                           backgroundColor: isActive ? sidebarActiveBg : 'transparent',
                           color: isActive ? sidebarActiveText : sidebarText,
                         }}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold no-underline"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold no-underline"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <Icon size={16} />
-                          <span>{item.name}</span>
-                        </div>
-                        {item.badge && (
-                          <span
-                            style={{
-                              backgroundColor: sidebarActiveBg,
-                              color: sidebarActiveText,
-                            }}
-                            className="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                          >
-                            {item.badge}
-                          </span>
-                        )}
+                        <Icon size={16} />
+                        <span>{item.name}</span>
                       </Link>
                     );
                   })}
@@ -925,14 +567,12 @@ export default function EmployeeLayout({
           {/* Subheader / Breadcrumbs */}
           <div className="bg-white border-b border-slate-200 px-6 py-3 hidden sm:flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Link href="/employee" className="hover:text-blue-600 transition-colors no-underline text-slate-500 font-medium">
+              <Link href={homeHref} className="hover:text-blue-600 transition-colors no-underline text-slate-500 font-medium">
                 Employee Panel
               </Link>
               <ChevronRight size={13} className="text-slate-400" />
               <span className="font-bold text-slate-800 capitalize">
-                {pathname === '/employee'
-                  ? 'Dashboard Overview'
-                  : pathname.split('/').pop()?.replace(/-/g, ' ')}
+                {pathname.split('/').pop()?.replace(/-/g, ' ')}
               </span>
             </div>
 
@@ -945,7 +585,19 @@ export default function EmployeeLayout({
           </div>
 
           <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
-            {children}
+            {isPathBlocked ? (
+              <div className="max-w-md mx-auto mt-16 bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                  <ShieldAlert size={24} />
+                </div>
+                <h2 className="text-base font-extrabold text-slate-900 m-0">Access denied</h2>
+                <p className="text-xs text-slate-500 mt-1.5 mb-0">
+                  You do not have permission to open this page. Please contact your administrator.
+                </p>
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>

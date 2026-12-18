@@ -25,6 +25,8 @@ function EditProgramForm() {
     ? '/masteradmin'
     : pathname.startsWith('/superadmin')
     ? '/superadmin'
+    : pathname.startsWith('/employee')
+    ? '/employee'
     : '';
   const programId = searchParams.get('id');
 

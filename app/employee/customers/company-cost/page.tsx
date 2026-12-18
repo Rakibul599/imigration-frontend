@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -147,20 +148,19 @@ export default function EmployeeCustomerCompanyCostPage() {
       : [];
   }, [currentUser]);
 
-  const custPerms = useMemo(() => {
-    return currentUser?.module_permissions?.customers || {
-      view: true,
-      create: true,
-      edit: true,
-      delete: false,
-      company_cost: true,
-    };
-  }, [currentUser]);
+  // Employee panel permissions (View / Add / Edit / Delete) for Customer Cost
+  const costAccess = useMemo(
+    () =>
+      currentUser
+        ? getEmployeePanelAccess(currentUser, 'cost')
+        : { view: true, create: false, edit: false, delete: false },
+    [currentUser]
+  );
 
-  const hasViewAccess = custPerms.view !== false && custPerms.company_cost !== false;
-  const canCreate = custPerms.create !== false;
-  const canEdit = custPerms.edit !== false;
-  const canDelete = Boolean(custPerms.delete);
+  const hasViewAccess = costAccess.view;
+  const canCreate = costAccess.create;
+  const canEdit = costAccess.edit;
+  const canDelete = costAccess.delete;
 
   // Scoped customers
   const permittedCustomers = useMemo(() => {

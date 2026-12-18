@@ -35,7 +35,8 @@ import {
   CustomerRecord,
 } from '@/lib/customerStorage';
 import { fetchCompaniesFromBackend, getStoredCompanies } from '@/lib/companyStorage';
-import { getMasterAdminUser } from '@/lib/auth';
+import { getCurrentUser, getMasterAdminUser } from '@/lib/auth';
+import { useEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import CardPriorityModal from '@/components/CardPriorityModal';
 import { DynamicCardIcon } from '@/components/DynamicCardIcon';
 import {
@@ -57,7 +58,8 @@ function CompanySectorsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname() || '';
-  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : '';
+  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : pathname.startsWith('/employee') ? '/employee' : '';
+  const access = useEmployeePanelAccess('sectors', rootPath === '/employee');
 
   const statusParam = searchParams.get('status');
   const tabParam = searchParams.get('tab');
@@ -152,8 +154,8 @@ function CompanySectorsPageContent() {
       ]);
 
       let finalCusts = custs || [];
-      if (rootPath === '/masteradmin') {
-        const user = getMasterAdminUser();
+      if (rootPath === '/masteradmin' || rootPath === '/employee') {
+        const user = rootPath === '/employee' ? getCurrentUser() : getMasterAdminUser();
         const scope = Array.isArray(user?.assigned_companies) ? user!.assigned_companies : [];
         if (scope.length > 0 && !scope.includes('*')) {
           finalCusts = finalCusts.filter((c) =>
@@ -486,6 +488,7 @@ function CompanySectorsPageContent() {
             <SlidersHorizontal size={14} />
             <span>Manage Cards</span>
           </button>
+          {access.create && (
           <button
             type="button"
             onClick={handleOpenCreate}
@@ -494,6 +497,7 @@ function CompanySectorsPageContent() {
             <Plus size={15} />
             <span>Add New Sector</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -828,6 +832,7 @@ function CompanySectorsPageContent() {
                               {/* Actions */}
                               <td className="py-3.5 px-4 align-middle text-right">
                                 <div className="flex items-center justify-end gap-1.5">
+                                  {access.edit && (
                                   <button
                                     type="button"
                                     onClick={() => handleToggleStatus(sector)}
@@ -840,7 +845,9 @@ function CompanySectorsPageContent() {
                                   >
                                     {isActive ? 'Deactivate' : 'Activate'}
                                   </button>
+                                  )}
 
+                                  {access.edit && (
                                   <button
                                     type="button"
                                     onClick={() => handleOpenEdit(sector)}
@@ -849,7 +856,9 @@ function CompanySectorsPageContent() {
                                   >
                                     <Edit2 size={13} />
                                   </button>
+                                  )}
 
+                                  {access.delete && (
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteSector(sector)}
@@ -858,6 +867,7 @@ function CompanySectorsPageContent() {
                                   >
                                     <Trash2 size={13} />
                                   </button>
+                                  )}
                                 </div>
                               </td>
                             </tr>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteCurrency } from '@/lib/currency';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -138,6 +139,8 @@ export default function CompanyTrialApplicationModal({
   onClose,
   initialPackage = '3_months',
 }: CompanyTrialApplicationModalProps) {
+  // Prices are shown in the currency picked in the navbar.
+  const { format: formatPrice } = useSiteCurrency();
   // Plan selection
   const [selectedPlan, setSelectedPlan] = useState<string>(initialPackage);
   const [dynamicPlans, setDynamicPlans] = useState<SubscriptionPlan[]>([]);
@@ -469,7 +472,7 @@ export default function CompanyTrialApplicationModal({
                     <span>1. Select Subscription Package (Includes 3-Days Free Trial)</span>
                   </label>
                   <span className="text-[11px] text-emerald-600 font-semibold">
-                    ✓ Pay RM 0.00 today
+                    ✓ Pay {formatPrice(0)} today
                   </span>
                 </div>
 
@@ -509,7 +512,7 @@ export default function CompanyTrialApplicationModal({
                               </span>
                             </div>
                             <div className="text-[11px] text-[#0b4da2] font-black mt-1">
-                              {pkg.currency} {pkg.price}
+                              {formatPrice(pkg.price, pkg.currency)}
                             </div>
                           </div>
 

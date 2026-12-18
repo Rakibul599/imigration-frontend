@@ -1,5 +1,6 @@
 'use client';
 
+import { useEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -86,6 +87,9 @@ export default function CustomerRefundAmountPage() {
   const [records, setRecords] = useState<CustomerRefundAmountRecord[]>([]);
   const [deposits, setDeposits] = useState<CustomerDepositAmountRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Employee panel permissions (View / Add / Edit / Delete) for Customer Refund
+  const refundAccess = useEmployeePanelAccess('refund', true);
 
   // Modal states
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -571,6 +575,7 @@ export default function CustomerRefundAmountPage() {
             <ArrowRight size={14} className="rotate-180" />
             <span>Customer Dashboard</span>
           </Link>
+          {refundAccess.create && (
           <button
             type="button"
             onClick={openCreateModal}
@@ -579,6 +584,7 @@ export default function CustomerRefundAmountPage() {
             <Plus size={15} />
             <span>Issue Customer Refund</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -867,6 +873,7 @@ export default function CustomerRefundAmountPage() {
                         >
                           <Printer size={15} />
                         </button>
+                        {refundAccess.edit && (
                         <button
                           type="button"
                           onClick={() => handleEdit(r)}
@@ -875,6 +882,8 @@ export default function CustomerRefundAmountPage() {
                         >
                           <Edit2 size={15} />
                         </button>
+                        )}
+                        {refundAccess.delete && (
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmId(r.id)}
@@ -883,6 +892,7 @@ export default function CustomerRefundAmountPage() {
                         >
                           <Trash2 size={15} />
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>

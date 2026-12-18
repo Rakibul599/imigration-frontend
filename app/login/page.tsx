@@ -8,9 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Briefcase,
-  Building2,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
@@ -460,68 +458,7 @@ function LoginForm() {
             </p>
           </div>
 
-          {/* Company / service selector */}
-          <div className="relative mt-8 md:mt-10 rounded-2xl bg-white/[0.07] border border-white/10 p-4">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-blue-100/70 m-0 mb-2.5">
-              {isServiceLogin ? 'Signing in for service' : 'Signing in for employer'}
-            </p>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shrink-0 overflow-hidden">
-                <img
-                  src={isServiceLogin ? selectedService.image : selectedCompany.logo}
-                  alt=""
-                  className="w-8 h-8 object-contain"
-                />
-              </div>
-              <div className="relative flex-1 min-w-0">
-                {isServiceLogin ? (
-                  <select
-                    value={selectedService.id}
-                    onChange={(e) => {
-                      const s = services.find((srv) => srv.id === e.target.value);
-                      if (s) setSelectedService(s);
-                    }}
-                    className="w-full appearance-none text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/20 rounded-xl pl-3 pr-8 py-2.5 outline-none cursor-pointer truncate"
-                    aria-label="Change target service"
-                  >
-                    {services.map((s) => (
-                      <option key={s.id} value={s.id} className="text-slate-800 bg-white">
-                        {s.title}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <select
-                    value={selectedCompany.id}
-                    onChange={(e) => {
-                      const c = companies.find((comp) => comp.id === e.target.value);
-                      if (c) setSelectedCompany(c);
-                    }}
-                    className="w-full appearance-none text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/20 rounded-xl pl-3 pr-8 py-2.5 outline-none cursor-pointer truncate"
-                    aria-label="Change target company"
-                  >
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id} className="text-slate-800 bg-white">
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <ChevronDown size={15} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 pointer-events-none" />
-              </div>
-            </div>
-            {isServiceLogin && (
-              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/10 text-[11.5px] text-blue-100/85">
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <Building2 size={13} className="text-amber-300 shrink-0" />
-                  <span className="truncate">{selectedCompany.name}</span>
-                </span>
-                <span className="font-mono text-[10px] bg-white/10 px-2 py-0.5 rounded shrink-0">{selectedCompany.roc}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="relative mt-5 flex items-start gap-2.5 text-[11.5px] text-blue-100/80 leading-relaxed">
+          <div className="relative mt-8 md:mt-10 flex items-start gap-2.5 text-[11.5px] text-blue-100/80 leading-relaxed">
             <Info size={15} className="shrink-0 mt-0.5 text-blue-200" />
             <p className="m-0">
               Didn&apos;t receive your User ID? Please contact the Foreign Workers Division counter for your work location.

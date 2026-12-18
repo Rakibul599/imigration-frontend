@@ -24,6 +24,8 @@ export default function CreateProgramPage() {
     ? '/masteradmin'
     : pathname.startsWith('/superadmin')
     ? '/superadmin'
+    : pathname.startsWith('/employee')
+    ? '/employee'
     : '';
 
   // Form Fields

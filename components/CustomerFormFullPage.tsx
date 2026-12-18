@@ -1,5 +1,6 @@
 'use client';
 
+import { getEmployeePanelAccess } from '@/lib/employeePanelAccess';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -367,6 +368,10 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
     if (portalType !== 'employee') return true;
     if (!currentUser) return true;
     if (currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'Admin' || currentUser.role === 'MasterAdmin') return true;
+    // Employee panel access ("Add Foreign Customer" page)
+    if (currentUser.module_permissions?.panel) {
+      return getEmployeePanelAccess(currentUser, 'add_customer').create;
+    }
     if (currentUser.module_permissions?.customers?.create !== undefined) {
       return Boolean(currentUser.module_permissions.customers.create);
     }

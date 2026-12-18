@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
+import CurrencySwitcher from '@/components/CurrencySwitcher';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ChevronDown,
   ChevronRight,
-  Globe2,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -178,11 +179,12 @@ export default function Navbar() {
           {/* Left Side: Logo Only (No text beside logo) */}
           <Link href="/" className="flex items-center no-underline group py-1 shrink-0" title={settings.site_name || 'Home'}>
             {settings.site_logo && (
-              <div className="relative flex items-center justify-center">
+              /* Logo box clips the blank top/bottom margin of the logo image so it looks big without a tall header */
+              <div className="relative flex items-center justify-center overflow-hidden h-[56px] sm:h-[60px] md:h-[66px]">
                 <img
                   src={resolveFileUrl(settings.site_logo)}
                   alt={settings.site_name || 'Logo'}
-                  className="h-14 sm:h-16 md:h-[72px] lg:h-[78px] w-auto max-w-[260px] sm:max-w-[360px] md:max-w-[440px] lg:max-w-[500px] object-contain drop-shadow-xs transition-transform duration-200 group-hover:scale-102"
+                  className="h-[84px] sm:h-[90px] md:h-[100px] max-h-none w-auto max-w-[300px] sm:max-w-[400px] md:max-w-[480px] object-contain drop-shadow-xs transition-transform duration-200 group-hover:scale-102"
                 />
               </div>
             )}
@@ -193,33 +195,33 @@ export default function Navbar() {
             className={menuOpen ? 'main-nav main-nav--open' : 'main-nav'}
             aria-label="Main navigation"
           >
-            <Link
-              className={pathname === '/' ? 'active' : ''}
-              href="/"
-              onClick={() => setMenuOpen(false)}
-            >
-              Home
-            </Link>
-            <Link
-              className={pathname.startsWith('/companies') ? 'active' : ''}
-              href={isLoggedIn ? '/companies' : '/login?redirect=/companies&error=auth_required'}
-              onClick={() => setMenuOpen(false)}
-            >
-              Companies
-            </Link>
-            <Link
-              className={pathname.startsWith('/services') ? 'active' : ''}
-              href={isLoggedIn ? '/services' : '/login?redirect=/services&error=auth_required'}
-              onClick={() => setMenuOpen(false)}
-            >
-              Services
-            </Link>
-            <a href="/#information" onClick={() => setMenuOpen(false)}>
-              Information
-            </a>
-            <a href="/#contact" onClick={() => setMenuOpen(false)}>
-              Contact
-            </a>
+            {/* Page links (centered pill on desktop) */}
+            <div className="nav-links">
+              <Link
+                className={pathname === '/' ? 'active' : ''}
+                href="/"
+                onClick={() => setMenuOpen(false)}
+              >
+                Home
+              </Link>
+              <Link
+                className={pathname.startsWith('/our-services') ? 'active' : ''}
+                href="/our-services"
+                onClick={() => setMenuOpen(false)}
+              >
+                Our Services
+              </Link>
+              <a href="/#information" onClick={() => setMenuOpen(false)}>
+                Information
+              </a>
+              <Link
+                className={pathname.startsWith('/contact') ? 'active' : ''}
+                href="/contact"
+                onClick={() => setMenuOpen(false)}
+              >
+                Contact
+              </Link>
+            </div>
 
             {/* Authentication state in navbar */}
             {isLoggedIn ? (
@@ -431,9 +433,11 @@ export default function Navbar() {
               </div>
             )}
 
-            <button className="language-button" type="button">
-              <Globe2 size={16} /> EN <ChevronDown size={14} />
-            </button>
+            {/* Language (Google Translate) and currency pickers */}
+            <div className="nav-switchers flex items-center gap-2 max-[700px]:mt-2">
+              <LanguageSwitcher />
+              <CurrencySwitcher />
+            </div>
           </nav>
 
           {/* Mobile Menu Button */}

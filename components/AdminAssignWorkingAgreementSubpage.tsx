@@ -42,7 +42,7 @@ interface EmployeeOption {
 }
 
 interface AdminAssignWorkingAgreementSubpageProps {
-  portalType: 'superadmin' | 'masteradmin';
+  portalType: 'superadmin' | 'masteradmin' | 'employee';
   adminName?: string;
   assignedScope?: string[];
 }
@@ -92,7 +92,9 @@ function AdminAssignWorkingAgreementContent({
 
   // Path helper
   const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
-  const listPageUrl = portalType === 'masteradmin'
+  const listPageUrl = portalType === 'employee'
+    ? '/employee/working-agreement'
+    : portalType === 'masteradmin'
     ? '/masteradmin/employees/working-agreement'
     : isDedicatedSuperadmin
     ? '/employees/working-agreement'
@@ -108,7 +110,7 @@ function AdminAssignWorkingAgreementContent({
       .then((data) => {
         let emps: EmployeeOption[] = Array.isArray(data) ? data : data.employees || [];
 
-        if (portalType === 'masteradmin' && assignedScope && assignedScope.length > 0) {
+        if ((portalType === 'masteradmin' || portalType === 'employee') && assignedScope && assignedScope.length > 0) {
           emps = emps.filter((e) =>
             Array.isArray(e.assigned_companies)
               ? e.assigned_companies.some((c) => assignedScope.includes(c))

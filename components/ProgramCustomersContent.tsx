@@ -39,7 +39,7 @@ import { CustomerRecord, fetchCustomers, updateCustomer } from '@/lib/customerSt
 import { ProgramRecord, fetchPrograms } from '@/lib/programStorage';
 import { getStoredCompanies, fetchCompaniesFromBackend } from '@/lib/companyStorage';
 import { AgentRecord, fetchAgents } from '@/lib/agentStorage';
-import { getMasterAdminUser } from '@/lib/auth';
+import { getCurrentUser, getMasterAdminUser } from '@/lib/auth';
 
 export function ProgramCustomersContent({
   onSwitchToProgramsTab,
@@ -51,7 +51,7 @@ export function ProgramCustomersContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : '';
+  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : pathname.startsWith('/employee') ? '/employee' : '';
   const initialProgramId = searchParams.get('program_id') || 'all';
   const initialStatus = searchParams.get('status') || 'all';
 
@@ -91,8 +91,8 @@ export function ProgramCustomersContent({
       setPrograms(progList);
 
       let finalCusts = custListRaw || [];
-      if (rootPath === '/masteradmin') {
-        const user = getMasterAdminUser();
+      if (rootPath === '/masteradmin' || rootPath === '/employee') {
+        const user = rootPath === '/employee' ? getCurrentUser() : getMasterAdminUser();
         const scope = Array.isArray(user?.assigned_companies) ? user!.assigned_companies : [];
         if (scope.length > 0 && !scope.includes('*')) {
           finalCusts = finalCusts.filter((c) =>
