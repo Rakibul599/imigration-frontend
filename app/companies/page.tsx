@@ -8,7 +8,6 @@ import {
   Banknote,
   BookOpen,
   Building2,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -20,7 +19,6 @@ import {
   ExternalLink,
   FileText,
   Globe2,
-  Hourglass,
   LogOut,
   Receipt,
   RefreshCw,
@@ -798,24 +796,6 @@ export default function CompaniesPage() {
     router.push('/login');
   };
 
-  const primaryCompany = accessibleCompanies[0] || companyList[0] || null;
-  const isPrimaryTrial = primaryCompany?.subscription_status === 'trial_active' || currentUser?.trial_status === 'trial_active';
-  const primaryRawPlanKey = primaryCompany?.subscription_plan_key || currentUser?.subscription_package || '';
-  const isPrimaryFree =
-    primaryCompany?.subscription_is_free === true ||
-    (!primaryCompany && currentUser?.subscription_is_free === true) ||
-    primaryRawPlanKey.toLowerCase().includes('free') ||
-    primaryCompany?.subscription_status === 'free_active';
-  const primaryExpiry = isPrimaryFree
-    ? null
-    : (primaryCompany?.subscription_expires_at || currentUser?.subscription_ends_at || currentUser?.trial_ends_at || null);
-  const primaryCountdown = isPrimaryFree
-    ? { hasExpiry: false, isExpired: false, isExpiringSoon: false, label: '—' }
-    : getCountdownInfo(primaryExpiry);
-  const primaryPlanLabel = isPrimaryFree
-    ? 'Free Plan'
-    : getPlanLabel(primaryRawPlanKey, isPrimaryTrial);
-
   if (isAuthChecking || !currentUser) {
     return (
       <main className="min-h-screen bg-[#f8fafc] flex flex-col justify-center items-center text-slate-800 p-6 font-sans">
@@ -866,123 +846,6 @@ export default function CompaniesPage() {
           </p>
         </div>
         <div className="w-full border-b border-slate-200 mb-6" />
-
-        {/* Company Activation Information Card (Hidden for Employee) */}
-        {!isEmployeeRole && (
-          <div className="admin-stat-card mb-6 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-xs">
-            <div className="flex items-start sm:items-center gap-3.5 pb-4 border-b border-slate-100">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold shrink-0 shadow-md shadow-emerald-500/20">
-                <ShieldCheck size={26} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">
-                    Company Activation Information
-                  </h2>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    Activation Active
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 m-0 mt-0.5">
-                  Subscription license and enterprise access details for your authorized employer entities.
-                </p>
-              </div>
-            </div>
-
-            {/* Quick Metrics / Details Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
-              {/* 1. Plan Package */}
-              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Plan Package
-                </span>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <Sparkles size={16} className="text-blue-600 shrink-0" />
-                  <span className="font-bold text-slate-800 text-sm">
-                    {primaryPlanLabel}
-                  </span>
-                </div>
-              </div>
-
-              {/* 2. Expire Date */}
-              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Expire Date
-                </span>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <CalendarClock size={16} className="text-indigo-600 shrink-0" />
-                  <span className="font-bold text-slate-800 text-sm font-mono">
-                    {isPrimaryFree ? (
-                      '—'
-                    ) : primaryExpiry ? (
-                      new Date(primaryExpiry).toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              {/* 3. Live Countdown */}
-              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Remaining Duration
-                </span>
-                <div className="mt-1.5">
-                  {isPrimaryFree ? (
-                    <span className="font-bold text-slate-500 text-sm flex items-center gap-1.5 font-mono">
-                      —
-                    </span>
-                  ) : primaryCountdown.hasExpiry ? (
-                    <div
-                      suppressHydrationWarning
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold font-mono tracking-tight shadow-2xs ${primaryCountdown.isExpired
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                        : primaryCountdown.isExpiringSoon
-                          ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        }`}
-                    >
-                      {primaryCountdown.isExpired ? (
-                        <AlertCircle size={13} className="text-rose-600 shrink-0" />
-                      ) : primaryCountdown.isExpiringSoon ? (
-                        <Hourglass size={13} className="text-amber-600 shrink-0" />
-                      ) : (
-                        <Clock size={13} className="text-emerald-600 shrink-0" />
-                      )}
-                      <span suppressHydrationWarning>{primaryCountdown.label}</span>
-                    </div>
-                  ) : (
-                    <span className="font-bold text-slate-500 text-sm flex items-center gap-1.5 font-mono">
-                      —
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* 4. Logged in Identity */}
-              <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 flex flex-col justify-between">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Authorized Account
-                </span>
-                <div className="mt-1 text-xs">
-                  <div className="font-bold text-slate-800 truncate" title={currentUser?.name}>
-                    {currentUser?.name}
-                  </div>
-                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                    ID: {currentUser?.employee_code || currentUser?.username || 'masteradmin'} • {accessibleCompanies.length} {accessibleCompanies.length === 1 ? 'Company' : 'Companies'}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
 
         {/* Action Feedback Banner */}
         {actionFeedback && (

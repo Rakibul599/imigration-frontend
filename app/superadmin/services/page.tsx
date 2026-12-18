@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Sparkles,
   Plus,
@@ -42,7 +43,12 @@ import {
   deleteServiceCard,
   reorderServiceCards,
   subscribeToServiceChanges,
+  isCoreServiceCard,
+  sortCards,
+  sortCardsForProgram,
 } from '@/lib/serviceStorage';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
+import Select2Search, { Select2Option } from '@/components/Select2Search';
 import { fetchCustomers, CustomerRecord, getFileUrl } from '@/lib/customerStorage';
 
 const ICON_PRESETS = [
@@ -59,6 +65,32 @@ const ICON_PRESETS = [
 ];
 
 
+/** Program filter value for cards whose program was deleted. */
+const UNASSIGNED = 'unassigned';
+
+/**
+ * Cards of one program plus the core cards every program shares, in that program's order.
+ * Unassigned cards (their program was deleted) are listed without the core cards.
+ */
+function cardsOfProgram(cards: ServiceCard[], programId: string, programs: ProgramRecord[]): ServiceCard[] {
+  if (programId === UNASSIGNED) {
+    return sortCards(cards.filter((card) => !isCoreServiceCard(card) && card.program_id == null));
+  }
+  const program = programs.find((p) => String(p.id) === programId);
+  return sortCardsForProgram(
+    cards.filter((card) => isCoreServiceCard(card) || String(card.program_id ?? '') === programId),
+    program?.service_card_order
+  );
+}
+
+/** Give the reordered program cards their new numbers (1..n); core cards and other programs stay as they are. */
+function applyLocalOrder(all: ServiceCard[], ordered: ServiceCard[]): ServiceCard[] {
+  const rank = new Map(ordered.map((card, idx) => [card.id, idx + 1]));
+  return sortCards(
+    all.map((card) => (rank.has(card.id) && !isCoreServiceCard(card) ? { ...card, order_num: rank.get(card.id) } : card))
+  );
+}
+
 /** Convert a card title (or typed slug) into a clean system slug, e.g. "Job Apply" -> "job-apply". */
 function slugifyTitle(value: string): string {
   return value
@@ -74,6 +106,16 @@ export default function SuperAdminServicesPage() {
     return typeof window !== 'undefined' ? getStoredServices() : [];
   });
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [programs, setPrograms] = useState<ProgramRecord[]>(() => {
+    return typeof window !== 'undefined' ? getStoredPrograms() : [];
+  });
+  const [selectedProgramId, setSelectedProgramId] = useState<string>('');
+  const pathname = usePathname() || '';
+  const programsHref = pathname.startsWith('/masteradmin')
+    ? '/masteradmin/programs'
+    : pathname.startsWith('/superadmin')
+      ? '/superadmin/programs'
+      : '/programs';
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,6 +137,7 @@ export default function SuperAdminServicesPage() {
     image: '/images/registration-document.svg',
     order_num: 1,
     zero_cost: false,
+    program_id: '',
   });
   // Slug follows the title until the admin edits the slug field manually
   const [isSlugEdited, setIsSlugEdited] = useState(false);
@@ -102,12 +145,14 @@ export default function SuperAdminServicesPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [fetchedCards, fetchedCustomers] = await Promise.all([
+      const [fetchedCards, fetchedCustomers, fetchedPrograms] = await Promise.all([
         fetchServiceCards(),
         fetchCustomers(),
+        fetchPrograms(),
       ]);
       setServices(fetchedCards);
       setCustomers(fetchedCustomers);
+      if (fetchedPrograms.length > 0) setPrograms(fetchedPrograms);
     } catch (err) {
       console.warn('Error loading services in Super Admin:', err);
     } finally {
@@ -122,6 +167,77 @@ export default function SuperAdminServicesPage() {
     });
     return unsub;
   }, []);
+
+  const hasUnassignedCards = useMemo(
+    () => services.some((card) => !isCoreServiceCard(card) && card.program_id == null),
+    [services]
+  );
+
+  // Nothing is picked until the admin selects a program; clear a program that no longer exists
+  useEffect(() => {
+    if (!selectedProgramId || programs.length === 0) return;
+    const stillExists =
+      (selectedProgramId === UNASSIGNED && hasUnassignedCards) ||
+      programs.some((p) => String(p.id) === selectedProgramId);
+    if (!stillExists) setSelectedProgramId('');
+  }, [programs, hasUnassignedCards, selectedProgramId]);
+
+  const handleSelectProgram = (programId: string) => {
+    setSelectedProgramId(programId);
+    setSearchQuery('');
+  };
+
+  const selectedProgram = programs.find((p) => String(p.id) === selectedProgramId);
+  const selectedProgramLabel =
+    selectedProgramId === UNASSIGNED ? 'Unassigned cards' : selectedProgram?.name || 'No program selected';
+  const canCreateInProgram = Boolean(selectedProgram);
+
+
+  /** The cards of the selected program, in the order they show on the portal. */
+  const programCards = useMemo(
+    () => (selectedProgramId ? cardsOfProgram(services, selectedProgramId, programs) : []),
+    [services, selectedProgramId, programs]
+  );
+
+  /** Save a program's card order (the list includes the core cards for a real program). */
+  const saveProgramOrder = async (list: ServiceCard[], programId: string) => {
+    const realProgramId = programId && programId !== UNASSIGNED ? programId : null;
+    if (realProgramId) {
+      const ids = list.map((card) => card.db_id).filter((id): id is number => typeof id === 'number');
+      setPrograms((prev) =>
+        prev.map((p) => (String(p.id) === realProgramId ? { ...p, service_card_order: ids } : p))
+      );
+    }
+    return reorderServiceCards(list, realProgramId);
+  };
+
+  const programCardCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    services.forEach((card) => {
+      if (isCoreServiceCard(card)) return;
+      const key = card.program_id == null ? UNASSIGNED : String(card.program_id);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+  }, [services]);
+
+  const programOptions: Select2Option[] = useMemo(() => {
+    const options: Select2Option[] = programs.map((program) => ({
+      value: String(program.id),
+      label: program.name,
+      subLabel: [program.code, program.year].filter(Boolean).join(' • ') || undefined,
+      badge: `${programCardCounts[String(program.id)] || 0} cards`,
+    }));
+    if (hasUnassignedCards) {
+      options.push({
+        value: UNASSIGNED,
+        label: 'Unassigned cards',
+        subLabel: 'Cards whose program was deleted',
+        badge: `${programCardCounts[UNASSIGNED] || 0} cards`,
+      });
+    }
+    return options;
+  }, [programs, programCardCounts, hasUnassignedCards]);
 
   // Compute document count per service card
   const docCountsByService = useMemo(() => {
@@ -147,15 +263,15 @@ export default function SuperAdminServicesPage() {
 
   const filteredServices = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return services;
-    return services.filter(
+    if (!q) return programCards;
+    return programCards.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.description.toLowerCase().includes(q) ||
         (s.tag && s.tag.toLowerCase().includes(q)) ||
         s.id.toLowerCase().includes(q)
     );
-  }, [services, searchQuery]);
+  }, [programCards, searchQuery]);
 
   const [uploadedFileName, setUploadedFileName] = useState('');
 
@@ -187,8 +303,9 @@ export default function SuperAdminServicesPage() {
       tag: '',
       description: '',
       image: '/images/registration-document.svg',
-      order_num: services.length + 1,
+      order_num: programCards.length + 1,
       zero_cost: false,
+      program_id: selectedProgram ? String(selectedProgram.id) : '',
     });
     setUploadedFileName('');
     setIsSlugEdited(false);
@@ -198,8 +315,8 @@ export default function SuperAdminServicesPage() {
   };
 
   const handleOpenEditModal = (card: ServiceCard) => {
-    const currentIndex = services.findIndex((s) => s.id === card.id);
-    const actualOrder = typeof card.order_num === 'number' && card.order_num > 0 ? card.order_num : currentIndex + 1;
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
+    const actualOrder = currentIndex >= 0 ? currentIndex + 1 : 1;
 
     setEditingCard(card);
     setFormData({
@@ -210,6 +327,7 @@ export default function SuperAdminServicesPage() {
       image: card.image || '/images/registration-document.svg',
       order_num: actualOrder,
       zero_cost: Boolean(card.zero_cost),
+      program_id: card.program_id != null ? String(card.program_id) : '',
     });
     setUploadedFileName('');
     setIsCreateModalOpen(true);
@@ -223,41 +341,60 @@ export default function SuperAdminServicesPage() {
       return;
     }
 
+    const editingIsCore = editingCard ? isCoreServiceCard(editingCard) : false;
+    const targetProgramId = editingIsCore ? '' : formData.program_id;
+    if (!editingIsCore && !targetProgramId) {
+      setFeedback({ type: 'error', message: 'Please select the program this service card belongs to.' });
+      return;
+    }
+
     setIsSubmitting(true);
     setFeedback(null);
 
     try {
       if (editingCard) {
         // Update existing card
-        const updatedDetails = {
+        const movedToOtherProgram =
+          !editingIsCore && targetProgramId !== String(editingCard.program_id ?? '');
+        const updatedDetails: Partial<ServiceCard> = {
           title: formData.title.trim(),
           description: formData.description.trim(),
           tag: formData.tag.trim() || undefined,
           image: formData.image.trim() || '/images/registration-document.svg',
-          order_num: Number(formData.order_num) || 1,
           zero_cost: formData.zero_cost,
+          ...(movedToOtherProgram ? { program_id: Number(targetProgramId) } : {}),
         };
 
-        const targetRank = Math.max(1, Math.min(services.length, Number(formData.order_num) || 1));
-        const currentIndex = services.findIndex((s) => s.id === editingCard.id);
+        const updatedCard = await updateServiceCard(editingCard.id, updatedDetails);
 
-        if (currentIndex !== -1 && currentIndex !== targetRank - 1) {
-          // Priority position changed! Reorder list smoothly so all ranks stay clean & sequential
-          const remaining = services.filter((s) => s.id !== editingCard.id);
-          const updatedCard = { ...editingCard, ...updatedDetails, order_num: targetRank };
-          remaining.splice(targetRank - 1, 0, updatedCard);
-          await reorderServiceCards(remaining);
-          await updateServiceCard(editingCard.id, updatedDetails);
-        } else {
-          await updateServiceCard(editingCard.id, updatedDetails);
+        // Put the card at the chosen rank inside its (new) program
+        const listProgramId = editingIsCore ? selectedProgramId : targetProgramId;
+        const programList = cardsOfProgram(getStoredServices(), listProgramId, programs);
+        const others = programList.filter((s) => s.id !== editingCard.id);
+        const targetRank = Math.max(1, Math.min(others.length + 1, Number(formData.order_num) || others.length + 1));
+        const currentIndex = programList.findIndex((s) => s.id === editingCard.id);
+
+        if (movedToOtherProgram || currentIndex !== targetRank - 1) {
+          others.splice(targetRank - 1, 0, updatedCard || { ...editingCard, ...updatedDetails });
+          await saveProgramOrder(others, listProgramId);
         }
 
-        setFeedback({ type: 'success', message: `Service Card "${formData.title}" updated successfully!` });
-      } else {
-        // Create new card
-        const baseSlug = slugifyTitle(formData.slug) || slugifyTitle(formData.title);
+        if (movedToOtherProgram) {
+          handleSelectProgram(targetProgramId);
+        }
 
-        const targetRank = Math.max(1, Math.min(services.length + 1, Number(formData.order_num) || (services.length + 1)));
+        const movedTo = programs.find((p) => String(p.id) === targetProgramId)?.name;
+        setFeedback({
+          type: 'success',
+          message: movedToOtherProgram
+            ? `Service Card "${formData.title}" updated and moved to ${movedTo || 'the selected program'}.`
+            : `Service Card "${formData.title}" updated successfully!`,
+        });
+      } else {
+        // Create new card under the chosen program
+        const baseSlug = slugifyTitle(formData.slug) || slugifyTitle(formData.title);
+        const programList = cardsOfProgram(getStoredServices(), targetProgramId, programs);
+        const targetRank = Math.max(1, Math.min(programList.length + 1, Number(formData.order_num) || (programList.length + 1)));
 
         const newCard = await createServiceCard({
           id: baseSlug,
@@ -265,18 +402,23 @@ export default function SuperAdminServicesPage() {
           description: formData.description.trim(),
           tag: formData.tag.trim() || undefined,
           image: formData.image.trim() || '/images/registration-document.svg',
-          order_num: targetRank,
           zero_cost: formData.zero_cost,
+          program_id: Number(targetProgramId),
         });
 
-        if (targetRank <= services.length) {
-          const current = getStoredServices();
-          const withoutNew = current.filter((s) => s.id !== newCard.id);
-          withoutNew.splice(targetRank - 1, 0, newCard);
-          await reorderServiceCards(withoutNew);
+        const withNew = programList.filter((s) => s.id !== newCard.id);
+        withNew.splice(targetRank - 1, 0, newCard);
+        await saveProgramOrder(withNew, targetProgramId);
+
+        if (targetProgramId !== selectedProgramId) {
+          handleSelectProgram(targetProgramId);
         }
 
-        setFeedback({ type: 'success', message: `New Service Card "${formData.title}" created successfully!` });
+        const programName = programs.find((p) => String(p.id) === targetProgramId)?.name;
+        setFeedback({
+          type: 'success',
+          message: `New Service Card "${formData.title}" created under ${programName || 'the selected program'}!`,
+        });
       }
 
       setIsCreateModalOpen(false);
@@ -306,18 +448,18 @@ export default function SuperAdminServicesPage() {
   // Reorder Handlers for Card Grid (Left/Right horizontal sequence and Row Up/Down)
   const handleMoveLeft = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
     if (currentIndex <= 0) return;
 
-    const newCards = [...services];
+    const newCards = [...programCards];
     const prevCard = newCards[currentIndex - 1];
     newCards[currentIndex - 1] = card;
     newCards[currentIndex] = prevCard;
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -332,18 +474,18 @@ export default function SuperAdminServicesPage() {
 
   const handleMoveRight = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
-    if (currentIndex < 0 || currentIndex >= services.length - 1) return;
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
+    if (currentIndex < 0 || currentIndex >= programCards.length - 1) return;
 
-    const newCards = [...services];
+    const newCards = [...programCards];
     const nextCard = newCards[currentIndex + 1];
     newCards[currentIndex + 1] = card;
     newCards[currentIndex] = nextCard;
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -358,18 +500,18 @@ export default function SuperAdminServicesPage() {
 
   const handleMoveRowUp = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
     if (currentIndex <= 0) return;
 
-    const newCards = [...services];
+    const newCards = [...programCards];
     const targetIndex = currentIndex >= 3 ? currentIndex - 3 : 0;
     const [removed] = newCards.splice(currentIndex, 1);
     newCards.splice(targetIndex, 0, removed);
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -384,18 +526,18 @@ export default function SuperAdminServicesPage() {
 
   const handleMoveRowDown = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
-    if (currentIndex < 0 || currentIndex >= services.length - 1) return;
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
+    if (currentIndex < 0 || currentIndex >= programCards.length - 1) return;
 
-    const newCards = [...services];
-    const targetIndex = Math.min(services.length - 1, currentIndex + 3);
+    const newCards = [...programCards];
+    const targetIndex = Math.min(programCards.length - 1, currentIndex + 3);
     const [removed] = newCards.splice(currentIndex, 1);
     newCards.splice(targetIndex, 0, removed);
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -410,16 +552,16 @@ export default function SuperAdminServicesPage() {
 
   const handleMoveToTop = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
     if (currentIndex <= 0) return;
 
-    const remaining = services.filter((s) => s.id !== card.id);
+    const remaining = programCards.filter((s) => s.id !== card.id);
     const newCards = [card, ...remaining];
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -434,16 +576,16 @@ export default function SuperAdminServicesPage() {
 
   const handleMoveToLast = async (card: ServiceCard, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const currentIndex = services.findIndex((s) => s.id === card.id);
-    if (currentIndex < 0 || currentIndex >= services.length - 1) return;
+    const currentIndex = programCards.findIndex((s) => s.id === card.id);
+    if (currentIndex < 0 || currentIndex >= programCards.length - 1) return;
 
-    const remaining = services.filter((s) => s.id !== card.id);
+    const remaining = programCards.filter((s) => s.id !== card.id);
     const newCards = [...remaining, card];
 
-    setServices(newCards);
+    setServices((prev) => applyLocalOrder(prev, newCards));
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(newCards);
+      const saved = await saveProgramOrder(newCards, selectedProgramId);
       setServices(saved);
       setFeedback({
         type: 'success',
@@ -462,7 +604,7 @@ export default function SuperAdminServicesPage() {
 
   // Reorder Manager Modal Handlers
   const handleOpenReorderModal = () => {
-    setReorderList([...services]);
+    setReorderList([...programCards]);
     setIsReorderModalOpen(true);
   };
 
@@ -499,7 +641,7 @@ export default function SuperAdminServicesPage() {
   const handleSaveReorderModal = async () => {
     setIsSubmitting(true);
     try {
-      const saved = await reorderServiceCards(reorderList);
+      const saved = await saveProgramOrder(reorderList, selectedProgramId);
       setServices(saved);
       setIsReorderModalOpen(false);
       setFeedback({
@@ -513,8 +655,8 @@ export default function SuperAdminServicesPage() {
     }
   };
 
-  const totalCards = services.length;
-  const coreCards = services.filter((s) => s.is_core || s.id === 'customer' || s.id === 'document-download').length;
+  const totalCards = programCards.length;
+  const coreCards = programCards.filter((s) => s.is_core || s.id === 'customer' || s.id === 'document-download').length;
   const customCards = totalCards - coreCards;
   const totalTaggedDocs = Object.values(docCountsByService).reduce((acc, n) => acc + n, 0);
 
@@ -533,7 +675,7 @@ export default function SuperAdminServicesPage() {
             <span>Service Cards Management</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed m-0">
-            Configure dynamic service cards shown on the Employer Services Portal. Use Priority controls to determine which cards appear first or later.
+            Select a program to see its service cards. New cards are created under the selected program, and each program has its own priority order. Companies only see the cards of the programs assigned to them.
           </p>
         </div>
 
@@ -546,6 +688,7 @@ export default function SuperAdminServicesPage() {
             <ExternalLink size={14} />
             <span>Preview Portal</span>
           </Link>
+          {selectedProgramId && (
           <button
             type="button"
             onClick={handleOpenReorderModal}
@@ -554,14 +697,18 @@ export default function SuperAdminServicesPage() {
             <SlidersHorizontal size={14} />
             <span>Manage Cards &amp; Priority</span>
           </button>
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap"
-          >
-            <Plus size={15} />
-            <span>Create Service Card</span>
-          </button>
+          )}
+          {canCreateInProgram && (
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              title={`Create a card in ${selectedProgramLabel}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              <Plus size={15} />
+              <span>Create Service Card</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -592,6 +739,65 @@ export default function SuperAdminServicesPage() {
         </div>
       )}
 
+      {/* Program selector: each program has its own service cards */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0">
+              <Layers size={15} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-slate-900 m-0">Program</h2>
+              <p className="text-[11px] text-slate-500 m-0">
+                {selectedProgramId ? (
+                  <>Showing the service cards of <strong className="text-slate-800">{selectedProgramLabel}</strong></>
+                ) : (
+                  'Select a program to see and create its service cards'
+                )}
+              </p>
+            </div>
+          </div>
+          <Link
+            href={programsHref}
+            className="text-[11px] font-semibold text-[#0b4da2] hover:underline no-underline shrink-0"
+          >
+            Manage programs →
+          </Link>
+        </div>
+
+        {programs.length === 0 ? (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-xs font-medium">
+            No program found. Create a program first, then add its service cards here.
+          </div>
+        ) : (
+          <div className="max-w-md">
+            <Select2Search
+              options={programOptions}
+              value={selectedProgramId}
+              onChange={(val) => handleSelectProgram(val)}
+              placeholder="Select a program..."
+              searchPlaceholder="Search program by name or code..."
+              icon={<Layers size={15} className="text-[#0b4da2]" />}
+              dropdownWidth="w-[calc(100vw-2rem)] sm:w-[380px] max-w-[420px]"
+              triggerClassName="w-full px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all shadow-xs cursor-pointer bg-slate-50 border border-slate-300 hover:border-[#0b4da2]"
+            />
+          </div>
+        )}
+      </div>
+
+      {!selectedProgramId ? (
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#0b4da2] flex items-center justify-center mx-auto mb-3">
+            <Layers size={26} />
+          </div>
+          <h3 className="text-base font-extrabold text-slate-900 m-0">Select a program to see its service cards</h3>
+          <p className="text-xs text-slate-500 mt-1.5 mb-0 max-w-md mx-auto leading-relaxed">
+            Choose a program above. Its service cards and the Create Service Card button will appear, and new cards
+            are created under that program.
+          </p>
+        </div>
+      ) : (
+      <>
       {/* Metric Cards Row (Exact Dashboard Card Design) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 1. Total Active Cards */}
@@ -608,7 +814,7 @@ export default function SuperAdminServicesPage() {
             {totalCards}
           </div>
           <div className="text-[11px] text-slate-500 mt-1 truncate">
-            Active on /services portal
+            Core + {selectedProgramLabel}
           </div>
         </div>
 
@@ -702,10 +908,10 @@ export default function SuperAdminServicesPage() {
         {filteredServices.map((card) => {
           const isCore = card.is_core || card.id === 'customer' || card.id === 'document-download';
           const attachedDocsCount = docCountsByService[card.id] || 0;
-          const cardIndex = services.findIndex((s) => s.id === card.id);
-          const rank = typeof card.order_num === 'number' && card.order_num > 0 ? card.order_num : cardIndex + 1;
+          const cardIndex = programCards.findIndex((s) => s.id === card.id);
+          const rank = cardIndex + 1;
           const isFirst = cardIndex === 0;
-          const isLast = cardIndex === services.length - 1;
+          const isLast = cardIndex === programCards.length - 1;
 
           return (
             <div
@@ -875,6 +1081,9 @@ export default function SuperAdminServicesPage() {
         </div>
       )}
 
+      </>
+      )}
+
       {/* PRIORITY ORDER MANAGER MODAL */}
       {isReorderModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
@@ -890,7 +1099,7 @@ export default function SuperAdminServicesPage() {
                     Priority &amp; Display Order Architecture
                   </h3>
                   <p className="text-xs text-slate-400 m-0">
-                    Arrange which cards appear before or after on the Employer Services Portal (/services).
+                    Order of the <strong className="text-slate-600">{selectedProgramLabel}</strong> cards on the Employer Services Portal (/services).
                   </p>
                 </div>
               </div>
@@ -1141,6 +1350,60 @@ export default function SuperAdminServicesPage() {
                   </div>
                 </div>
 
+                {/* Program the card belongs to */}
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Program *
+                  </label>
+                  {!editingCard ? (
+                    <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
+                      <Layers size={12} className="shrink-0" />
+                      <span>{selectedProgramLabel}</span>
+                      <span className="ml-auto text-[10px] font-medium text-blue-700">Card is created under this program</span>
+                    </div>
+                  ) : isCoreServiceCard(editingCard) ? (
+                    <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
+                      <Lock size={12} className="shrink-0" />
+                      <span>Core module: shown in every program</span>
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        value={formData.program_id}
+                        onChange={(e) => {
+                          // Keep the priority valid for the chosen program: back in its own program the card
+                          // keeps its place, in another program it goes to the end (the admin can change it).
+                          const programId = e.target.value;
+                          const isOwnProgram = programId === String(editingCard?.program_id ?? '');
+                          const ownRank = programCards.findIndex((card) => card.id === editingCard?.id) + 1;
+                          const lastRankInTarget =
+                            cardsOfProgram(services, programId, programs).filter((card) => card.id !== editingCard?.id).length + 1;
+                          setFormData((prev) => ({
+                            ...prev,
+                            program_id: programId,
+                            order_num: isOwnProgram && ownRank > 0 ? ownRank : lastRankInTarget,
+                          }));
+                        }}
+                        required
+                        className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-semibold outline-none cursor-pointer"
+                      >
+                        <option value="" disabled>
+                          Select a program...
+                        </option>
+                        {programs.map((program) => (
+                          <option key={program.id} value={String(program.id)}>
+                            {program.name}
+                            {program.year ? ` (${program.year})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[10px] text-slate-500 mt-1 m-0">
+                        Change the program to move this card. Companies only see the cards of their own programs.
+                      </p>
+                    </>
+                  )}
+                </div>
+
                 {/* Priority / Display Order Position */}
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
@@ -1151,7 +1414,11 @@ export default function SuperAdminServicesPage() {
                     <input
                       type="number"
                       min={1}
-                      max={services.length + (editingCard ? 0 : 1)}
+                      max={
+                        formData.program_id && formData.program_id !== selectedProgramId && !(editingCard && isCoreServiceCard(editingCard))
+                          ? cardsOfProgram(services, formData.program_id, programs).length + 1
+                          : programCards.length + (editingCard ? 0 : 1)
+                      }
                       required
                       value={formData.order_num}
                       onChange={(e) =>

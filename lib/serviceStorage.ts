@@ -13,10 +13,87 @@ export interface ServiceCard {
   db_id?: number;
   status?: string;
   zero_cost?: boolean;
+  /** Program the card belongs to; null for the core cards every program shares. */
+  program_id?: number | null;
 }
 
 const STORAGE_KEY = 'agency_service_cards_cache';
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+
+/** Customer and Document Download are shared by every program. */
+export function isCoreServiceCard(card: Pick<ServiceCard, 'id' | 'is_core'>): boolean {
+  return Boolean(card.is_core) || card.id === 'customer' || card.id === 'document-download';
+}
+
+/**
+ * Cards to show for the given programs: the core cards plus the cards of those programs.
+ * An empty program list gives only the core cards.
+ */
+export function filterCardsForPrograms(cards: ServiceCard[], programIds: Array<string | number>): ServiceCard[] {
+  const wanted = new Set(programIds.map((id) => String(id)));
+  return cards.filter(
+    (card) => isCoreServiceCard(card) || (card.program_id != null && wanted.has(String(card.program_id)))
+  );
+}
+
+/**
+ * Sort one program's cards: by the program's saved order when it has one, otherwise
+ * (and for cards added after the last reorder) by their priority number.
+ */
+export function sortCardsForProgram(cards: ServiceCard[], savedOrder?: Array<number | string> | null): ServiceCard[] {
+  const sorted = sortCards(cards);
+  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return sorted;
+
+  const position = new Map(savedOrder.map((id, idx) => [String(id), idx]));
+  const positionOf = (card: ServiceCard) => (card.db_id != null ? position.get(String(card.db_id)) : undefined);
+
+  return sorted
+    .map((card, idx) => ({ card, idx, pos: positionOf(card) }))
+    .sort((a, b) => {
+      if (a.pos !== undefined && b.pos !== undefined) return a.pos - b.pos;
+      if (a.pos !== undefined) return -1;
+      if (b.pos !== undefined) return 1;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.card);
+}
+
+/**
+ * Cards for one or more programs, each program in its own order (programs in the given
+ * order). A core card is listed once, where its first program places it.
+ */
+export function orderCardsForPrograms(
+  cards: ServiceCard[],
+  programs: Array<{ id: number | string; service_card_order?: Array<number | string> | null }>
+): ServiceCard[] {
+  const seen = new Set<string>();
+  const result: ServiceCard[] = [];
+  programs.forEach((program) => {
+    sortCardsForProgram(filterCardsForPrograms(cards, [program.id]), program.service_card_order).forEach((card) => {
+      if (seen.has(card.id)) return;
+      seen.add(card.id);
+      result.push(card);
+    });
+  });
+  return result;
+}
+
+/** Convert a backend service card row into the shape the UI uses. */
+function mapBackendCard(item: any, idx: number): ServiceCard {
+  return {
+    id: item.slug || `service-${item.id}`,
+    title: item.title,
+    description: item.description || '',
+    image: item.image || '/images/registration-document.svg',
+    tag: item.tag || undefined,
+    is_core: Boolean(item.is_core) || item.slug === 'customer' || item.slug === 'document-download',
+    order_num: typeof item.order_num === 'number' ? item.order_num : (idx + 1),
+    db_id: item.id,
+    status: item.status || 'active',
+    zero_cost: Boolean(item.zero_cost),
+    program_id: item.program_id != null && item.program_id !== '' ? Number(item.program_id) : null,
+  };
+}
 
 /**
  * Sorts service cards by priority order_num ascending
@@ -111,18 +188,7 @@ export async function fetchServiceCards(): Promise<ServiceCard[]> {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        const formatted: ServiceCard[] = data.map((item: any, idx: number) => ({
-          id: item.slug || `service-${item.id}`,
-          title: item.title,
-          description: item.description || '',
-          image: item.image || '/images/registration-document.svg',
-          tag: item.tag || undefined,
-          is_core: Boolean(item.is_core) || item.slug === 'customer' || item.slug === 'document-download',
-          order_num: typeof item.order_num === 'number' ? item.order_num : (idx + 1),
-          db_id: item.id,
-          status: item.status || 'active',
-          zero_cost: Boolean(item.zero_cost),
-        }));
+        const formatted: ServiceCard[] = data.map(mapBackendCard);
 
         const sorted = sortCards(formatted);
         saveServicesToCache(sorted);
@@ -158,6 +224,7 @@ export async function createServiceCard(
       tag: cardData.tag,
       order_num: cardData.order_num ?? (current.length + 1),
       zero_cost: cardData.zero_cost ? 1 : 0,
+      program_id: cardData.program_id ?? null,
     }),
   });
 
@@ -183,6 +250,7 @@ export async function createServiceCard(
     db_id: created.id,
     status: created.status || 'active',
     zero_cost: created.zero_cost !== undefined ? Boolean(created.zero_cost) : Boolean(cardData.zero_cost),
+    program_id: created.program_id != null ? Number(created.program_id) : (cardData.program_id ?? null),
   };
 
   const updated = sortCards([...current.filter((c) => c.id !== newCard.id && (!newCard.db_id || c.db_id !== newCard.db_id)), newCard]);
@@ -217,6 +285,7 @@ export async function updateServiceCard(
       tag: updates.tag,
       order_num: updates.order_num,
       zero_cost: updates.zero_cost !== undefined ? (updates.zero_cost ? 1 : 0) : (target.zero_cost ? 1 : 0),
+      ...(updates.program_id != null ? { program_id: updates.program_id } : {}),
     }),
   });
 
@@ -241,6 +310,9 @@ export async function updateServiceCard(
     db_id: updatedBackend.id ?? target.db_id,
     id: updatedBackend.slug || target.id,
     zero_cost: updatedBackend.zero_cost !== undefined ? Boolean(updatedBackend.zero_cost) : (updates.zero_cost !== undefined ? Boolean(updates.zero_cost) : target.zero_cost),
+    program_id: updatedBackend.program_id !== undefined
+      ? (updatedBackend.program_id != null ? Number(updatedBackend.program_id) : null)
+      : (updates.program_id ?? target.program_id ?? null),
   };
 
   current[index] = merged;
@@ -250,18 +322,26 @@ export async function updateServiceCard(
 }
 
 /**
- * Bulk reorder service cards priority and sync with backend & local storage
+ * Bulk reorder service cards priority and sync with backend & local storage.
+ * With a programId the list is that program's cards (core cards included): the order is
+ * saved for that program, its own cards get new numbers and the shared core cards keep
+ * theirs. Cards not in the list keep their place in the cache.
  */
-export async function reorderServiceCards(newOrderList: ServiceCard[]): Promise<ServiceCard[]> {
-  const updatedList: ServiceCard[] = newOrderList.map((card, idx) => ({
-    ...card,
-    order_num: idx + 1,
-  }));
+export async function reorderServiceCards(
+  newOrderList: ServiceCard[],
+  programId?: number | string | null
+): Promise<ServiceCard[]> {
+  const reordered: ServiceCard[] = newOrderList.map((card, idx) =>
+    programId != null && isCoreServiceCard(card) ? card : { ...card, order_num: idx + 1 }
+  );
+  const reorderedById = new Map(reordered.map((card) => [card.id, card]));
+  const others = getStoredServices().filter((card) => !reorderedById.has(card.id));
+  const updatedList = sortCards([...others, ...reordered]);
 
   saveServicesToCache(updatedList);
 
   try {
-    const payload = updatedList.map((card, idx) => ({
+    const payload = reordered.map((card, idx) => ({
       id: card.db_id || card.id,
       slug: card.id,
       order_num: idx + 1,
@@ -273,24 +353,16 @@ export async function reorderServiceCards(newOrderList: ServiceCard[]): Promise<
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ orders: payload }),
+      body: JSON.stringify({
+        orders: payload,
+        ...(programId != null ? { program_id: Number(programId) } : {}),
+      }),
     });
 
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data.cards) && data.cards.length > 0) {
-        const backendFormatted: ServiceCard[] = data.cards.map((item: any, idx: number) => ({
-          id: item.slug || `service-${item.id}`,
-          title: item.title,
-          description: item.description || '',
-          image: item.image || '/images/registration-document.svg',
-          tag: item.tag || undefined,
-          is_core: Boolean(item.is_core) || item.slug === 'customer' || item.slug === 'document-download',
-          order_num: typeof item.order_num === 'number' ? item.order_num : (idx + 1),
-          db_id: item.id,
-          status: item.status || 'active',
-          zero_cost: Boolean(item.zero_cost),
-        }));
+        const backendFormatted: ServiceCard[] = data.cards.map(mapBackendCard);
         const sorted = sortCards(backendFormatted);
         saveServicesToCache(sorted);
         return sorted;

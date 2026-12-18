@@ -5,7 +5,8 @@ import * as XLSX from 'xlsx-js-style';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, RotateCcw, Search } from 'lucide-react';
 import { CustomerDocument, CustomerRecord, getFileUrl } from '@/lib/customerStorage';
 import { Company } from '@/lib/companies';
-import { ServiceCard } from '@/lib/serviceStorage';
+import { ServiceCard, isCoreServiceCard } from '@/lib/serviceStorage';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 
 export interface CustomerDocumentRow {
   key: string;
@@ -117,7 +118,16 @@ export default function CustomerDocumentsTable({
 }: CustomerDocumentsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [companyFilter, setCompanyFilter] = useState('ALL');
+  const [programFilter, setProgramFilter] = useState('ALL');
   const [serviceFilter, setServiceFilter] = useState('ALL');
+  const [programs, setPrograms] = useState<ProgramRecord[]>([]);
+
+  useEffect(() => {
+    setPrograms(getStoredPrograms());
+    fetchPrograms()
+      .then((list) => Array.isArray(list) && list.length > 0 && setPrograms(list))
+      .catch(() => {});
+  }, []);
   const [expiryFilter, setExpiryFilter] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -136,7 +146,26 @@ export default function CustomerDocumentsTable({
   const serviceTitle = (doc: CustomerDocument) =>
     doc.service_name || services.find((s) => s.id === doc.service_id)?.title || '—';
 
+  /** A document's program is its service card's program; core / unknown cards use the customer's program. */
+  const documentProgramId = (customer: CustomerRecord, doc: CustomerDocument): string => {
+    const card = services.find((s) => s.id === doc.service_id);
+    if (card && !isCoreServiceCard(card) && card.program_id != null) return String(card.program_id);
+    return customer.program_id ? String(customer.program_id) : '';
+  };
+
   const allRows = useMemo(() => collectDocumentRows(customers), [customers]);
+
+  const programOptions = useMemo(() => {
+    const ids = new Set<string>();
+    allRows.forEach((r) => {
+      const id = documentProgramId(r.customer, r.doc);
+      if (id) ids.add(id);
+    });
+    return Array.from(ids)
+      .map((id) => ({ id, name: programs.find((p) => String(p.id) === id)?.name || `Program #${id}` }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allRows, services, programs]);
 
   const companyOptions = useMemo(() => {
     const ids = Array.from(new Set(allRows.map((r) => r.customer.company_id).filter(Boolean))) as string[];
@@ -147,12 +176,18 @@ export default function CustomerDocumentsTable({
   const serviceOptions = useMemo(() => {
     const titles = new Set<string>();
     allRows.forEach((r) => {
+      if (programFilter !== 'ALL' && documentProgramId(r.customer, r.doc) !== programFilter) return;
       const t = serviceTitle(r.doc);
       if (t !== '—') titles.add(t);
     });
     return Array.from(titles).sort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allRows, services]);
+  }, [allRows, services, programFilter]);
+
+  // A service card that is not in the chosen program would show nothing, so clear it
+  useEffect(() => {
+    if (serviceFilter !== 'ALL' && !serviceOptions.includes(serviceFilter)) setServiceFilter('ALL');
+  }, [serviceOptions, serviceFilter]);
 
   const filteredRows = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
@@ -165,6 +200,7 @@ export default function CustomerDocumentsTable({
         if (!haystack.includes(term)) return false;
       }
       if (companyFilter !== 'ALL' && String(customer.company_id || '') !== companyFilter) return false;
+      if (programFilter !== 'ALL' && documentProgramId(customer, doc) !== programFilter) return false;
       if (serviceFilter !== 'ALL' && serviceTitle(doc) !== serviceFilter) return false;
       if (expiryFilter !== 'ALL' && expiryStatus(doc.expire_date).label !== expiryFilter) return false;
       const uploaded = String(doc.uploaded_at || '').slice(0, 10);
@@ -173,22 +209,23 @@ export default function CustomerDocumentsTable({
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allRows, searchTerm, companyFilter, serviceFilter, expiryFilter, dateFrom, dateTo, services]);
+  }, [allRows, searchTerm, companyFilter, programFilter, serviceFilter, expiryFilter, dateFrom, dateTo, services]);
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, companyFilter, serviceFilter, expiryFilter, dateFrom, dateTo, customers]);
+  }, [searchTerm, companyFilter, programFilter, serviceFilter, expiryFilter, dateFrom, dateTo, customers]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const hasActiveFilters =
-    Boolean(searchTerm) || companyFilter !== 'ALL' || serviceFilter !== 'ALL' || expiryFilter !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo);
+    Boolean(searchTerm) || companyFilter !== 'ALL' || programFilter !== 'ALL' || serviceFilter !== 'ALL' || expiryFilter !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo);
 
   const resetFilters = () => {
     setSearchTerm('');
     setCompanyFilter('ALL');
+    setProgramFilter('ALL');
     setServiceFilter('ALL');
     setExpiryFilter('ALL');
     setDateFrom('');
@@ -261,7 +298,7 @@ export default function CustomerDocumentsTable({
             className={`${inputClass} pl-9`}
           />
         </div>
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${singleCustomer ? 'lg:grid-cols-5' : 'lg:grid-cols-6'} gap-2 items-end`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${singleCustomer ? 'lg:grid-cols-6' : 'lg:grid-cols-7'} gap-2 items-end`}>
           {!singleCustomer && (
             <label className="block">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Company</span>
@@ -273,6 +310,15 @@ export default function CustomerDocumentsTable({
               </select>
             </label>
           )}
+          <label className="block">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Program</span>
+            <select value={programFilter} onChange={(e) => setProgramFilter(e.target.value)} className={inputClass}>
+              <option value="ALL">All Programs</option>
+              {programOptions.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
           <label className="block">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Service Card</span>
             <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className={inputClass}>

@@ -1,5 +1,6 @@
 'use client';
 
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useEffect, useState, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -300,6 +301,7 @@ export default function EmployeeLayout({
         <span>Employee Operational Portal • Foreign Workers &amp; Employer Desk</span>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline">Clearance: {currentUser?.employee_code || 'EMP'}</span>
+          <LanguageSwitcher variant="strip" />
           <Link
             href="/companies"
             className="inline-flex items-center gap-1 text-amber-300 hover:text-white font-bold transition-colors no-underline text-xs"

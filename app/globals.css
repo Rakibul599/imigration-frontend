@@ -707,3 +707,73 @@ body { top: 0 !important; }
   .site-header .header-inner { min-height: 76px; padding: 5px 0; }
   .nav-dropdown-trigger { margin: 0; }
 }
+
+/* ===== Google Translate: keep the layout steady in other languages =====
+   Google adds .translated-ltr / .translated-rtl to <html> while a page is translated.
+   Translated text is often longer and many scripts (Bangla, Hindi, Arabic...) are taller,
+   so tight headings overlap and long words overflow their boxes. */
+html.translated-ltr font,
+html.translated-rtl font { font-size: inherit !important; line-height: inherit !important; vertical-align: baseline !important; }
+
+/* Long translated words wrap instead of overflowing cards, buttons and tables */
+html.translated-ltr body *,
+html.translated-rtl body * { overflow-wrap: anywhere; }
+
+/* Tight English heading styles (negative letter-spacing, line-height < 1) break other scripts */
+html.translated-ltr :is(h1, h2, h3, h4),
+html.translated-rtl :is(h1, h2, h3, h4) { letter-spacing: normal !important; line-height: 1.3 !important; }
+html.translated-ltr p,
+html.translated-rtl p { letter-spacing: normal !important; line-height: 1.6; }
+
+/* Big text gets a little smaller so the longer translation still fits */
+html.translated-ltr :is(h1, h2),
+html.translated-rtl :is(h1, h2) { zoom: 0.86; }
+html.translated-ltr :is(h3, p, li, label),
+html.translated-rtl :is(h3, p, li, label) { zoom: 0.94; }
+html.translated-ltr :is(p, li, label) :is(p, li, label),
+html.translated-rtl :is(p, li, label) :is(p, li, label) { zoom: 1; }
+
+/* Text that must stay on one line in English may wrap once translated */
+html.translated-ltr .whitespace-nowrap,
+html.translated-rtl .whitespace-nowrap { white-space: normal; }
+
+/* ==========================================================================
+   Dashboard stat cards: only the card name + count, centered.
+   Matches cards shaped like the dashboard cards (name + icon box,
+   count, small note). Icon and small note are hidden.
+   ========================================================================== */
+/* A: header row (name + icon), then count, then note */
+.admin-stat-card:has(> div:first-child[class*="justify-between"] > div[class*="rounded"][class*="justify-center"]:last-child) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  min-height: 110px;
+}
+.admin-stat-card > div:first-child[class*="justify-between"]:has(> div[class*="rounded"][class*="justify-center"]:last-child) {
+  justify-content: center !important;
+  width: 100%;
+}
+.admin-stat-card > div:first-child[class*="justify-between"] > div[class*="rounded"][class*="justify-center"]:last-child {
+  display: none !important;
+}
+.admin-stat-card:has(> div:first-child[class*="justify-between"] > div[class*="rounded"][class*="justify-center"]:last-child)
+  > :not(:first-child):is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"]),
+.admin-stat-card:has(> div:first-child[class*="justify-between"] > div[class*="rounded"][class*="justify-center"]:last-child)
+  > div.min-w-0:not(:first-child) > :not(:first-child) {
+  display: none !important;
+}
+
+/* B: text block (name, count, note) on the left, icon box on the right */
+.admin-stat-card[class*="justify-between"]:has(> div:first-child:not([class*="rounded"]) + div[class*="rounded"][class*="justify-center"]:last-child) {
+  justify-content: center !important;
+  text-align: center !important;
+}
+.admin-stat-card[class*="justify-between"] > div:first-child:not([class*="rounded"]) + div[class*="rounded"][class*="justify-center"]:last-child {
+  display: none !important;
+}
+.admin-stat-card[class*="justify-between"]:has(> div:first-child:not([class*="rounded"]) + div[class*="rounded"][class*="justify-center"]:last-child)
+  > div:first-child > :not(:first-child):is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"]) {
+  display: none !important;
+}

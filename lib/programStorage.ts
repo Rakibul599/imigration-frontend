@@ -12,13 +12,44 @@ export interface ProgramRecord {
   duration?: string;
   fees?: number | string;
   status: 'active' | 'inactive' | 'upcoming' | 'closed';
+  /** Master Admin that created the program (null = created by Super Admin). */
+  master_admin_id?: number | null;
   customers_count?: number;
+  /** This program's service card order (card ids, first card first); empty until reordered. */
+  service_card_order?: number[] | null;
   created_at?: string;
   updated_at?: string;
 }
 
-const LOCAL_STORAGE_KEY = 'agency_programs_cache';
+const ALL_PROGRAMS_CACHE_KEY = 'agency_programs_cache';
 const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+
+/**
+ * Inside the Master Admin panel a Master Admin sees only the programs of its own
+ * companies plus the programs it created. Super Admin (and every other panel) sees all.
+ */
+export function getMasterAdminProgramScope(): { id: number; companies: string[] } | null {
+  if (typeof window === 'undefined') return null;
+  if (!window.location.pathname.startsWith('/masteradmin')) return null;
+  try {
+    const raw = localStorage.getItem('masterAdminUser');
+    if (!raw) return null;
+    const user = JSON.parse(raw);
+    if (!user || user.role === 'SUPER_ADMIN') return null;
+    const companies: string[] = Array.isArray(user.assigned_companies) ? user.assigned_companies.map(String) : [];
+    if (companies.includes('*')) return null;
+    const id = Number(user.id);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    return { id, companies };
+  } catch {
+    return null;
+  }
+}
+
+function programsCacheKey(): string {
+  const scope = getMasterAdminProgramScope();
+  return scope ? `${ALL_PROGRAMS_CACHE_KEY}_ma_${scope.id}` : ALL_PROGRAMS_CACHE_KEY;
+}
 
 /**
  * Fetch all programs from backend API, with optional filters.
@@ -29,6 +60,11 @@ export async function fetchPrograms(params?: { search?: string; status?: string;
     if (params?.search) url.searchParams.set('search', params.search);
     if (params?.status && params.status !== 'all') url.searchParams.set('status', params.status);
     if (params?.category && params.category !== 'all') url.searchParams.set('category', params.category);
+    const scope = getMasterAdminProgramScope();
+    if (scope) {
+      url.searchParams.set('master_admin_id', String(scope.id));
+      if (scope.companies.length) url.searchParams.set('company_ids', scope.companies.join(','));
+    }
 
     const res = await fetch(url.toString(), {
       cache: 'no-store',
@@ -38,7 +74,7 @@ export async function fetchPrograms(params?: { search?: string; status?: string;
     if (res.ok) {
       const data: ProgramRecord[] = await res.json();
       if (typeof window !== 'undefined' && !params?.search && !params?.status && !params?.category) {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(programsCacheKey(), JSON.stringify(data));
       }
       return data;
     }
@@ -48,7 +84,7 @@ export async function fetchPrograms(params?: { search?: string; status?: string;
 
   // Fallback to local storage
   if (typeof window !== 'undefined') {
-    const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const cached = localStorage.getItem(programsCacheKey());
     if (cached) {
       try {
         let list: ProgramRecord[] = JSON.parse(cached);
@@ -73,7 +109,7 @@ export async function fetchPrograms(params?: { search?: string; status?: string;
 export function getStoredPrograms(): ProgramRecord[] {
   if (typeof window === 'undefined') return [];
   try {
-    const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const cached = localStorage.getItem(programsCacheKey());
     if (cached) {
       return JSON.parse(cached);
     }
@@ -111,7 +147,11 @@ export async function createProgram(payload: Partial<ProgramRecord>): Promise<Pr
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        // A program created from the Master Admin panel belongs to that Master Admin.
+        ...(getMasterAdminProgramScope() ? { master_admin_id: getMasterAdminProgramScope()!.id } : {}),
+      }),
     });
 
     if (res.ok) {

@@ -15,7 +15,14 @@ import {
   getFileUrl,
   updateCustomer,
 } from '@/lib/customerStorage';
-import { ServiceCard, fetchServiceCards, getStoredServices } from '@/lib/serviceStorage';
+import {
+  ServiceCard,
+  fetchServiceCards,
+  getStoredServices,
+  isCoreServiceCard,
+  sortCardsForProgram,
+} from '@/lib/serviceStorage';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 
 interface CustomerDocumentAddViewProps {
   portalType: 'masteradmin' | 'employee' | 'superadmin';
@@ -26,11 +33,14 @@ interface CustomerDocumentAddViewProps {
 interface NewDocumentRow extends CustomerDocument {
   rowId: string;
   fileName: string;
+  /** Program picked for this row; only used to list its service cards, not saved with the document. */
+  program_id: string;
 }
 
 const newRow = (): NewDocumentRow => ({
   rowId: `row_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   fileName: '',
+  program_id: '',
   name: '',
   issue_date: '',
   expire_date: '',
@@ -61,6 +71,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
   const [isLoading, setIsLoading] = useState(true);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [services, setServices] = useState<ServiceCard[]>([]);
+  const [programs, setPrograms] = useState<ProgramRecord[]>([]);
   const [rows, setRows] = useState<NewDocumentRow[]>([newRow()]);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -70,6 +81,8 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
     setCurrentUser(portalType === 'masteradmin' ? getMasterAdminUser() || getCurrentUser() : getCurrentUser());
     setCompanies(getStoredCompanies());
     setServices(getStoredServices());
+    setPrograms(getStoredPrograms());
+    fetchPrograms().then((list) => Array.isArray(list) && list.length > 0 && setPrograms(list)).catch(() => {});
     fetchCompaniesFromBackend().then((list) => Array.isArray(list) && list.length > 0 && setCompanies(list)).catch(() => {});
     fetchServiceCards().then((list) => Array.isArray(list) && list.length > 0 && setServices(list)).catch(() => {});
 
@@ -98,15 +111,52 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
     return companies.find((c) => String(c.id).toLowerCase() === id || c.name.toLowerCase() === id) || null;
   }, [customer, companies]);
 
-  const selectableServices = useMemo(
-    () => services.filter((s) => s.id !== 'customer' && s.id !== 'document-download'),
-    [services]
-  );
+  /**
+   * Programs a document can be filed under: the company's programs (a company without programs
+   * uses the Default Program), so the file always shows on the company's dashboard. The customer's
+   * own program is listed first.
+   */
+  const documentPrograms = useMemo(() => {
+    const fromCompany = company
+      ? (Array.isArray(company.program_ids) && company.program_ids.length > 0
+          ? company.program_ids
+          : company.program_id
+            ? [company.program_id]
+            : []
+        ).map((id) => String(id).trim()).filter(Boolean)
+      : [];
+    const defaultProgram = programs.find((p) => (p.code || '').toUpperCase() === 'DEFAULT');
+    const ids = fromCompany.length > 0 ? fromCompany : defaultProgram ? [String(defaultProgram.id)] : [];
+    const customerProgram = customer?.program_id ? String(customer.program_id).trim() : '';
+    const ordered = customerProgram && ids.includes(customerProgram)
+      ? [customerProgram, ...ids.filter((id) => id !== customerProgram)]
+      : ids;
+    return ordered
+      .map((id) => programs.find((p) => String(p.id) === id))
+      .filter((p): p is ProgramRecord => Boolean(p));
+  }, [programs, company, customer]);
+
+  /** Service cards of one program, in that program's order (core cards are not uploadable). */
+  const cardsOfProgram = (programId: string): ServiceCard[] => {
+    if (!programId) return [];
+    const program = programs.find((p) => String(p.id) === programId);
+    return sortCardsForProgram(
+      services.filter((s) => !isCoreServiceCard(s) && String(s.program_id ?? '') === programId),
+      program?.service_card_order
+    );
+  };
+
+  const customerProgramId = customer?.program_id ? String(customer.program_id).trim() : '';
 
   const backHref = customerId ? `${documentsPageRoute}?customerId=${customerId}` : documentsPageRoute;
 
   const updateRow = (rowId: string, changes: Partial<NewDocumentRow>) =>
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...changes } : r)));
+
+  const handleProgram = (rowId: string, programId: string) => {
+    // A new program means a new card list, so the card picked before is cleared
+    updateRow(rowId, { program_id: programId, service_id: '', service_name: '' });
+  };
 
   const handleService = (rowId: string, serviceId: string) => {
     const matched = services.find((s) => s.id === serviceId);
@@ -332,7 +382,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
                     <label className="block">
                       <span className="block text-xs font-bold text-slate-700 mb-1.5">
                         Document Name <span className="text-rose-500">*</span>
@@ -346,19 +396,50 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
                       />
                     </label>
                     <label className="block">
-                      <span className="block text-xs font-bold text-slate-700 mb-1.5">Service Card</span>
+                      <span className="block text-xs font-bold text-slate-700 mb-1.5">Program</span>
                       <select
-                        value={row.service_id || ''}
-                        onChange={(e) => handleService(row.rowId, e.target.value)}
+                        value={row.program_id}
+                        onChange={(e) => handleProgram(row.rowId, e.target.value)}
                         className={inputClass}
                       >
-                        <option value="">Select service card...</option>
-                        {selectableServices.map((svc) => (
-                          <option key={svc.id} value={svc.id}>
-                            {svc.title}
+                        <option value="">
+                          {documentPrograms.length > 0 ? 'Select program...' : 'No program for this company'}
+                        </option>
+                        {documentPrograms.map((program) => (
+                          <option key={program.id} value={String(program.id)}>
+                            {program.name}
+                            {String(program.id) === customerProgramId ? ' (customer)' : ''}
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label className="block">
+                      <span className="block text-xs font-bold text-slate-700 mb-1.5">Service Card</span>
+                      {(() => {
+                        const rowCards = cardsOfProgram(row.program_id);
+                        return (
+                          <select
+                            value={row.service_id || ''}
+                            onChange={(e) => handleService(row.rowId, e.target.value)}
+                            disabled={!row.program_id}
+                            title={row.program_id ? undefined : 'Select a program first'}
+                            className={`${inputClass} disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed`}
+                          >
+                            <option value="">
+                              {!row.program_id
+                                ? 'Select a program first'
+                                : rowCards.length > 0
+                                  ? 'Select service card...'
+                                  : 'No service card in this program'}
+                            </option>
+                            {rowCards.map((svc) => (
+                              <option key={svc.id} value={svc.id}>
+                                {svc.title}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      })()}
                     </label>
                     <label className="block">
                       <span className="block text-xs font-bold text-slate-700 mb-1.5">Date of Issue</span>

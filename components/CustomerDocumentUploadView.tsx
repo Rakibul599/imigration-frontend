@@ -29,6 +29,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import Select2Search, { Select2Option } from '@/components/Select2Search';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 import { getCurrentUser, getMasterAdminUser, AuthUser } from '@/lib/auth';
 import { Company, resolveFileUrl } from '@/lib/companies';
 import {
@@ -63,6 +64,9 @@ export default function CustomerDocumentUploadView({
 
   // Selected customer ID
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
+  // Program filter for the customer list ('ALL' = every program)
+  const [programs, setPrograms] = useState<ProgramRecord[]>([]);
+  const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
 
   // Documents list for selected customer
   const [documents, setDocuments] = useState<CustomerDocument[]>([]);
@@ -80,6 +84,7 @@ export default function CustomerDocumentUploadView({
     setCompanies(getStoredCompanies());
     setCustomers(getStoredCustomers());
     setAvailableServices(getStoredServices());
+    setPrograms(getStoredPrograms());
   };
 
   useEffect(() => {
@@ -110,6 +115,12 @@ export default function CustomerDocumentUploadView({
             }
           }
         }
+      })
+      .catch(() => {});
+
+    fetchPrograms()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setPrograms(list);
       })
       .catch(() => {});
 
@@ -177,15 +188,59 @@ export default function CustomerDocumentUploadView({
     }
   }, [selectedCustomerId]);
 
+  // Programs that the customers in scope belong to
+  const programOptions: Select2Option[] = useMemo(() => {
+    const counts: Record<string, number> = {};
+    scopedCustomers.forEach((c) => {
+      const id = c.program_id ? String(c.program_id) : '';
+      if (id) counts[id] = (counts[id] || 0) + 1;
+    });
+    const options: Select2Option[] = [
+      { value: 'ALL', label: 'All Programs', subLabel: 'Customers of every program', badge: `${scopedCustomers.length}` },
+    ];
+    Object.keys(counts)
+      .map((id) => ({ id, program: programs.find((p) => String(p.id) === id) }))
+      .sort((a, b) => (a.program?.name || '').localeCompare(b.program?.name || ''))
+      .forEach(({ id, program }) => {
+        options.push({
+          value: id,
+          label: program?.name || `Program #${id}`,
+          subLabel: [program?.code, program?.year].filter(Boolean).join(' • ') || undefined,
+          badge: `${counts[id]} customers`,
+        });
+      });
+    return options;
+  }, [scopedCustomers, programs]);
+
+  const programCustomers = useMemo(
+    () =>
+      selectedProgramId === 'ALL'
+        ? scopedCustomers
+        : scopedCustomers.filter((c) => String(c.program_id || '') === selectedProgramId),
+    [scopedCustomers, selectedProgramId]
+  );
+
+  const handleProgramFilter = (programId: string) => {
+    setSelectedProgramId(programId);
+    // A customer outside the chosen program is no longer in the list, so clear it
+    if (
+      programId !== 'ALL' &&
+      selectedCustomer &&
+      String(selectedCustomer.program_id || '') !== programId
+    ) {
+      setSelectedCustomerId('');
+    }
+  };
+
   // Customer options for Select2Search
   const customerOptions: Select2Option[] = useMemo(() => {
-    return scopedCustomers.map((c) => ({
+    return programCustomers.map((c) => ({
       value: String(c.id),
       label: c.full_name,
       subLabel: `${c.passport_no || 'No Passport'} • ${getCompanyName(c.company_id) || 'Individual'}`,
       badge: c.working_sector || c.status,
     }));
-  }, [scopedCustomers, companies]);
+  }, [programCustomers, companies]);
 
   // Selectable services for document purpose
   const selectableServices = useMemo(() => {
@@ -295,6 +350,17 @@ export default function CustomerDocumentUploadView({
       {/* CUSTOMER SELECTION CARD */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:flex-1">
+          <div className="w-full sm:max-w-[240px]">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Program</label>
+            <Select2Search
+              options={programOptions}
+              value={selectedProgramId}
+              onChange={(val) => handleProgramFilter(val)}
+              placeholder="All Programs"
+              searchPlaceholder="Search program..."
+            />
+          </div>
           <div className="w-full sm:max-w-md">
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Select Customer / Worker <span className="text-red-500">*</span>
@@ -306,6 +372,7 @@ export default function CustomerDocumentUploadView({
               placeholder="Search and select a foreign customer..."
             />
           </div>
+          </div>
 
           <div className="text-xs text-slate-500 self-start sm:self-auto">
             {selectedCustomer ? (
@@ -313,7 +380,7 @@ export default function CustomerDocumentUploadView({
                 Existing Documents: <strong className="text-emerald-700 font-mono font-bold">{documents.length}</strong>
               </span>
             ) : (
-              <span>Total Customers: <strong className="text-slate-800 font-mono">{scopedCustomers.length}</strong></span>
+              <span>Total Customers: <strong className="text-slate-800 font-mono">{programCustomers.length}</strong></span>
             )}
           </div>
         </div>

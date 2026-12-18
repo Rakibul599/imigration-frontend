@@ -48,6 +48,7 @@ import {
   fetchServiceCards,
   subscribeToServiceChanges,
   documentMatchesService,
+  orderCardsForPrograms,
 } from '@/lib/serviceStorage';
 import {
   ProgramRecord,
@@ -568,6 +569,70 @@ function ServicesContent() {
     return opts;
   }, [finalAccessibleCompanies]);
 
+  /** Programs assigned to a company; a company without any program uses the Default Program. */
+  const defaultProgramId = useMemo(() => {
+    const def = allPrograms.find((p) => (p.code || '').toUpperCase() === 'DEFAULT');
+    return def ? String(def.id) : '';
+  }, [allPrograms]);
+
+  const getCompanyProgramIds = (company?: Company | null): string[] => {
+    if (!company) return [];
+    const ids = Array.isArray(company.program_ids) && company.program_ids.length > 0
+      ? company.program_ids
+      : company.program_id
+        ? [company.program_id]
+        : [];
+    const cleaned = ids.map((id) => String(id).trim()).filter(Boolean);
+    if (cleaned.length === 0 && defaultProgramId) return [defaultProgramId];
+    return cleaned;
+  };
+
+  /**
+   * Programs whose service cards may be shown here: the active company's programs, or for the
+   * "All Companies" view every program of the companies in scope. null = no limit (Super Admin, all companies).
+   */
+  const scopeProgramIds: string[] | null = useMemo(() => {
+    if (activeCompany.id !== 'ALL') {
+      return getCompanyProgramIds(activeCompany);
+    }
+    if (isSuperAdmin) return null;
+    const ids = new Set<string>();
+    finalAccessibleCompanies
+      .filter((c) => c.id !== 'ALL')
+      .forEach((c) => getCompanyProgramIds(c).forEach((id) => ids.add(id)));
+    return Array.from(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompany.id, activeCompany.program_ids, activeCompany.program_id, isSuperAdmin, finalAccessibleCompanies, defaultProgramId]);
+
+  // A program picked in the URL that this company does not have falls back to all of its programs
+  useEffect(() => {
+    if (
+      selectedProgram !== 'ALL' &&
+      scopeProgramIds &&
+      allPrograms.length > 0 &&
+      allCompanies.length > 0 &&
+      !scopeProgramIds.includes(selectedProgram)
+    ) {
+      setSelectedProgram('ALL');
+    }
+  }, [selectedProgram, scopeProgramIds, allPrograms.length, allCompanies.length]);
+
+  /** Service cards of the programs in view (core cards are always kept), each program in its own order. */
+  const programScopedServices = useMemo(() => {
+    const programRecords = (ids: string[]) =>
+      ids.map((id) => allPrograms.find((p) => String(p.id) === id) || { id, service_card_order: null });
+    if (selectedProgram !== 'ALL' && (!scopeProgramIds || scopeProgramIds.includes(selectedProgram))) {
+      return orderCardsForPrograms(serviceList, programRecords([selectedProgram]));
+    }
+    if (!scopeProgramIds) return serviceList;
+    return orderCardsForPrograms(serviceList, programRecords(scopeProgramIds));
+  }, [serviceList, selectedProgram, scopeProgramIds, allPrograms]);
+
+  const scopedPrograms = useMemo(
+    () => (scopeProgramIds ? allPrograms.filter((p) => scopeProgramIds.includes(String(p.id))) : allPrograms),
+    [allPrograms, scopeProgramIds]
+  );
+
   // Select2 Options for Program Filter
   const programFilterOptions: Select2Option[] = useMemo(() => {
     const opts: Select2Option[] = [
@@ -575,11 +640,11 @@ function ServicesContent() {
         value: 'ALL',
         label: 'All Programs',
         subLabel: 'All government employment clearance programs',
-        badge: `${allPrograms.length} Programs`,
+        badge: `${scopedPrograms.length} Programs`,
       },
     ];
 
-    allPrograms.forEach((prog) => {
+    scopedPrograms.forEach((prog) => {
       opts.push({
         value: String(prog.id),
         label: prog.name,
@@ -589,7 +654,7 @@ function ServicesContent() {
     });
 
     return opts;
-  }, [allPrograms]);
+  }, [scopedPrograms]);
 
   // Select2 Options for Year Filter
   const yearFilterOptions: Select2Option[] = useMemo(() => {
@@ -835,10 +900,10 @@ function ServicesContent() {
 
   const allowedServiceList = useMemo(() => {
     if (!currentUser || (currentUser.role !== 'Employee' && currentUser.role !== 'Customer')) {
-      return serviceList;
+      return programScopedServices;
     }
-    return serviceList.filter((s) => hasServiceCardAccess(s.id, s.title, currentUser));
-  }, [serviceList, currentUser]);
+    return programScopedServices.filter((s) => hasServiceCardAccess(s.id, s.title, currentUser));
+  }, [programScopedServices, currentUser]);
 
   const verifiedService = allowedServiceList.find(
     (s) => s.id.toLowerCase() === (verifiedServiceParam || '').toLowerCase()

@@ -16,7 +16,9 @@ import {
   ServiceCard,
   getStoredServices,
   fetchServiceCards,
+  orderCardsForPrograms,
 } from '@/lib/serviceStorage';
+import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
 import { fetchCustomers, CustomerRecord } from '@/lib/customerStorage';
 import { getCurrentUser, AuthUser, hasServiceCardAccess } from '@/lib/auth';
 import { getStoredCompanies, fetchCompaniesFromBackend } from '@/lib/companyStorage';
@@ -39,6 +41,9 @@ export default function EmployeeServicesPage() {
   });
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
+  const [programs, setPrograms] = useState<ProgramRecord[]>(() => {
+    return typeof window !== 'undefined' ? getStoredPrograms() : [];
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('ALL');
   const [isLoading, setIsLoading] = useState(false);
@@ -164,12 +169,14 @@ export default function EmployeeServicesPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [fetchedCards, fetchedCustomers] = await Promise.all([
+      const [fetchedCards, fetchedCustomers, fetchedPrograms] = await Promise.all([
         fetchServiceCards(),
         fetchCustomers(),
+        fetchPrograms(),
       ]);
       setServices(fetchedCards);
       setCustomers(fetchedCustomers);
+      if (fetchedPrograms.length > 0) setPrograms(fetchedPrograms);
     } catch (err) {
       console.error('Failed to load services data:', err);
     } finally {
@@ -214,12 +221,35 @@ export default function EmployeeServicesPage() {
     return counts;
   }, [scopedCustomers, services]);
 
+  /** Only the cards of the programs of the selected company (or of every permitted company). */
+  const programScopedServices = useMemo(() => {
+    const defaultProgram = programs.find((p) => (p.code || '').toUpperCase() === 'DEFAULT');
+    const companyProgramIds = (company: Company): string[] => {
+      const ids = Array.isArray(company.program_ids) && company.program_ids.length > 0
+        ? company.program_ids
+        : company.program_id
+          ? [company.program_id]
+          : [];
+      const cleaned = ids.map((id) => String(id).trim()).filter(Boolean);
+      return cleaned.length === 0 && defaultProgram ? [String(defaultProgram.id)] : cleaned;
+    };
+    const companiesInView = selectedCompanyId === 'ALL'
+      ? permittedCompanies
+      : permittedCompanies.filter((c) => c.id.toLowerCase() === selectedCompanyId.toLowerCase());
+    const ids = new Set<string>();
+    companiesInView.forEach((c) => companyProgramIds(c).forEach((id) => ids.add(id)));
+    return orderCardsForPrograms(
+      services,
+      Array.from(ids).map((id) => programs.find((p) => String(p.id) === id) || { id, service_card_order: null })
+    );
+  }, [services, programs, permittedCompanies, selectedCompanyId]);
+
   const permittedServices = useMemo(() => {
     if (!currentUser || currentUser.role !== 'Employee') {
-      return services;
+      return programScopedServices;
     }
-    return services.filter((s) => hasServiceCardAccess(s.id, s.title, currentUser));
-  }, [services, currentUser]);
+    return programScopedServices.filter((s) => hasServiceCardAccess(s.id, s.title, currentUser));
+  }, [programScopedServices, currentUser]);
 
   const filteredServices = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();

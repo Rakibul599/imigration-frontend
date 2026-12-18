@@ -1934,7 +1934,7 @@ export default function SuperAdminCompaniesPage() {
 
             const cardClasses = `admin-stat-card ${animClass} ${
               isGlass
-                ? `dashboard-card-glass rounded-2xl p-5 transition-all flex flex-col justify-between group min-h-[130px] no-underline ${
+                ? `dashboard-card-glass rounded-2xl p-5 transition-all flex flex-col items-center justify-center text-center group min-h-[110px] no-underline ${
                     metrics.isLink && metrics.link
                       ? 'cursor-pointer active:scale-[0.99]'
                       : ''
@@ -1943,7 +1943,7 @@ export default function SuperAdminCompaniesPage() {
                       ? 'ring-1 ring-emerald-300/60'
                       : ''
                   }`
-                : `bg-white border rounded-xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group min-h-[130px] no-underline ${
+                : `bg-white border rounded-xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center group min-h-[110px] no-underline ${
                     metrics.isLink && metrics.link
                       ? 'cursor-pointer hover:border-[#0b4da2] hover:ring-2 hover:ring-blue-100 active:scale-[0.99]'
                       : ''
@@ -1958,63 +1958,28 @@ export default function SuperAdminCompaniesPage() {
 
             const cardContent = (
               <>
-                {/* Top Row: Title on Left, Icon on Right */}
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span
-                    className="text-xs text-slate-600 font-bold tracking-wide group-hover:text-[#0b4da2] transition-colors leading-tight line-clamp-2"
-                    title={isCompanyEntity ? selectedSingleCompany.name : card.name}
-                  >
-                    {isCompanyEntity ? 'REGISTERED COMPANY' : card.name}
-                  </span>
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${
-                      isCompanyEntity && selectedSingleCompany.logo
-                        ? 'bg-white border border-slate-200 shadow-2xs'
-                        : `${metrics.theme.bg} ${metrics.theme.text}`
-                    }`}
-                  >
-                    {isCompanyEntity && selectedSingleCompany.logo ? (
-                      <img
-                        src={resolveFileUrl(selectedSingleCompany.logo)}
-                        alt={selectedSingleCompany.name}
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      renderCardIcon(card.icon, 16)
-                    )}
-                  </div>
-                </div>
+                {/* Card name + count, centered */}
+                <span
+                  className="text-xs text-slate-600 font-bold tracking-wide group-hover:text-[#0b4da2] transition-colors leading-tight line-clamp-2"
+                  title={isCompanyEntity ? selectedSingleCompany.name : card.name}
+                >
+                  {isCompanyEntity ? 'REGISTERED COMPANY' : card.name}
+                </span>
 
-                {/* Middle Row: Full Width Value / Company Name */}
                 {isCompanyEntity ? (
                   <div
-                    className="font-extrabold tracking-tight text-slate-900 text-sm sm:text-base line-clamp-2 leading-snug my-1 min-h-[44px] flex items-center"
+                    className="font-extrabold tracking-tight text-slate-900 text-sm sm:text-base line-clamp-2 leading-snug mt-2"
                     title={selectedSingleCompany.name}
                   >
                     {selectedSingleCompany.name}
                   </div>
                 ) : (
                   <div
-                    className={`font-bold tracking-tight font-mono my-0.5 ${
+                    className={`font-bold tracking-tight font-mono mt-2 ${
                       isCurrency ? 'text-[20px] sm:text-[22px] xl:text-[24px]' : 'text-2xl'
                     } ${metrics.theme.valColor}`}
                   >
                     {metrics.value}
-                  </div>
-                )}
-
-                {/* Bottom Row: Subtitle / Link */}
-                {metrics.isLink && metrics.link ? (
-                  <div className="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium group-hover:underline">
-                    <TrendingUp size={12} className="shrink-0" />
-                    <span className="truncate">{metrics.sub}</span>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-slate-500 mt-1 truncate" title={metrics.sub}>
-                    {metrics.sub}
                   </div>
                 )}
               </>

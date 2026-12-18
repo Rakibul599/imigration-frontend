@@ -1,5 +1,8 @@
 'use client';
 
+import { fetchPrograms, getMasterAdminProgramScope } from '@/lib/programStorage';
+import { fetchServiceCards, filterCardsForPrograms, getStoredServices } from '@/lib/serviceStorage';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useEffect, useState, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -243,15 +246,21 @@ export default function MasterAdminLayout({
       })
       .catch(() => { });
 
-    // Fetch service cards count
-    fetch(`${apiBase}/service-cards`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setServiceCount(data.length);
-        }
-      })
-      .catch(() => { });
+    // Service cards count: only the cards of this Master Admin's programs (shared core cards once).
+    let scopedProgramIds: number[] | null = null;
+    const recountServices = () => {
+      const cards = getStoredServices();
+      setServiceCount(scopedProgramIds === null ? cards.length : filterCardsForPrograms(cards, scopedProgramIds).length);
+    };
+    const handleServicesProgramsUpdate = () => {
+      fetchPrograms()
+        .then((progs) => {
+          scopedProgramIds = getMasterAdminProgramScope() ? progs.map((p) => p.id) : null;
+          recountServices();
+        })
+        .catch(() => { });
+    };
+    fetchServiceCards().then(handleServicesProgramsUpdate).catch(() => { });
 
     // Fetch agents count
     const handleAgentsUpdate = () => {
@@ -266,8 +275,8 @@ export default function MasterAdminLayout({
 
     // Fetch programs count
     const handleProgramsUpdate = () => {
-      fetch(`${apiBase}/programs`)
-        .then((r) => r.json())
+      // Only this Master Admin's programs (its companies' programs + the ones it created).
+      fetchPrograms()
         .then((data) => {
           if (Array.isArray(data)) setProgramCount(data.length);
         })
@@ -320,10 +329,14 @@ export default function MasterAdminLayout({
 
     window.addEventListener('superadmin_agents_updated', handleAgentsUpdate);
     window.addEventListener('superadmin_programs_updated', handleProgramsUpdate);
+    window.addEventListener('superadmin_programs_updated', handleServicesProgramsUpdate);
+    window.addEventListener('agency_services_updated', recountServices);
     window.addEventListener('employee_requests_updated', reloadScopedCounts);
     return () => {
       window.removeEventListener('superadmin_agents_updated', handleAgentsUpdate);
       window.removeEventListener('superadmin_programs_updated', handleProgramsUpdate);
+      window.removeEventListener('superadmin_programs_updated', handleServicesProgramsUpdate);
+      window.removeEventListener('agency_services_updated', recountServices);
       window.removeEventListener('employee_requests_updated', reloadScopedCounts);
     };
   }, [isLoginPage]);
@@ -631,6 +644,7 @@ export default function MasterAdminLayout({
         <span>Official Master Administrator Portal</span>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline">Scope: {assignedList.length} Permitted Companies</span>
+          <LanguageSwitcher variant="strip" />
           <Link
             href="/companies"
             className="inline-flex items-center gap-1 text-amber-300 hover:text-white font-bold transition-colors no-underline text-xs"

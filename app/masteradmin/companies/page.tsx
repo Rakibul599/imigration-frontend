@@ -1668,11 +1668,11 @@ export default function MasterAdminCompaniesPage() {
               const companyLogoAlt = targetCompany?.name || 'Company';
 
               const cardClasses = `admin-stat-card ${animClass} ${isGlass
-                ? `dashboard-card-glass rounded-2xl p-5 transition-all flex flex-col justify-between group min-h-[110px] no-underline cursor-pointer active:scale-[0.99] ${isSelected
+                ? `dashboard-card-glass rounded-2xl p-5 transition-all flex flex-col items-center justify-center text-center group min-h-[110px] no-underline cursor-pointer active:scale-[0.99] ${isSelected
                   ? 'ring-2 ring-emerald-500 shadow-md bg-emerald-50/20'
                   : ''
                 }`
-                : `bg-white border rounded-xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group min-h-[110px] no-underline cursor-pointer ${isSelected
+                : `bg-white border rounded-xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center group min-h-[110px] no-underline cursor-pointer ${isSelected
                   ? 'border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/15'
                   : 'border-slate-200 hover:border-blue-400'
                 }`
@@ -1686,72 +1686,20 @@ export default function MasterAdminCompaniesPage() {
                   className={cardClasses}
                   title={`Click to view ${card.title} in order statistics chart`}
                 >
-                  {/* Top Row: Title on Left, Icon on Right */}
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span
-                      className="text-xs text-slate-600 font-bold tracking-wide group-hover:text-[#0b4da2] transition-colors leading-tight line-clamp-2"
-                      title={card.title}
-                    >
-                      {card.title}
-                    </span>
-                    {companyLogoUrl ? (
-                      <div
-                        className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 shadow-2xs p-1 flex items-center justify-center shrink-0 overflow-hidden hover:scale-105 transition-transform"
-                        title={companyLogoAlt}
-                      >
-                        <img
-                          src={companyLogoUrl}
-                          alt={companyLogoAlt}
-                          className="w-full h-full object-contain rounded-lg"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                            const fallback = (e.target as HTMLElement).nextElementSibling;
-                            if (fallback) (fallback as HTMLElement).style.display = 'flex';
-                          }}
-                        />
-                        <div
-                          style={{ display: 'none' }}
-                          className={`w-full h-full rounded-lg items-center justify-center ${metrics.theme.bg} ${metrics.theme.text}`}
-                        >
-                          <DynamicCardIcon icon={card.icon} size={18} />
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors p-0.5 ${metrics.theme.bg} ${metrics.theme.text}`}
-                      >
-                        <DynamicCardIcon icon={card.icon} size={16} />
-                      </div>
-                    )}
-                  </div>
+                  {/* Card name + count, centered */}
+                  <span
+                    className="text-xs text-slate-600 font-bold tracking-wide group-hover:text-[#0b4da2] transition-colors leading-tight line-clamp-2"
+                    title={card.title}
+                  >
+                    {card.title}
+                  </span>
 
-                  {/* Middle Row: Full Width Value */}
                   <div
-                    className={`font-bold tracking-tight font-mono my-0.5 ${isCurrency ? 'text-[20px] sm:text-[22px] xl:text-[24px]' : 'text-2xl'
+                    className={`font-bold tracking-tight font-mono mt-2 ${isCurrency ? 'text-[20px] sm:text-[22px] xl:text-[24px]' : 'text-2xl'
                       } ${metrics.theme.valColor}`}
                   >
                     {metrics.value}
                   </div>
-
-                  {/* Bottom Row: Subtitle / Link */}
-                  {metrics.isLink && metrics.link ? (
-                    <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 mt-1">
-                      <span className="truncate">{metrics.sub}</span>
-                      <Link
-                        href={metrics.link}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-0.5 text-emerald-600 hover:text-emerald-700 font-semibold shrink-0 no-underline"
-                        title={`Go to ${card.title} page`}
-                      >
-                        <span>View</span>
-                        <ArrowRight size={10} />
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-slate-500 mt-1 truncate" title={metrics.sub}>
-                      {metrics.sub}
-                    </div>
-                  )}
                 </div>
               );
             })}

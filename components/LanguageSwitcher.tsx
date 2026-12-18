@@ -141,7 +141,12 @@ function loadGoogleTranslate() {
   document.body.appendChild(script);
 }
 
-export default function LanguageSwitcher() {
+interface LanguageSwitcherProps {
+  /** 'strip' = compact text button for the dark top bar of the admin panels. */
+  variant?: 'navbar' | 'strip';
+}
+
+export default function LanguageSwitcher({ variant = 'navbar' }: LanguageSwitcherProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState('en');
@@ -211,18 +216,22 @@ export default function LanguageSwitcher() {
   return (
     <div ref={boxRef} className="relative notranslate" translate="no">
       <button
-        className="language-button cursor-pointer"
+        className={
+          variant === 'strip'
+            ? 'inline-flex items-center gap-1 text-sky-200 hover:text-white font-semibold transition-colors bg-transparent border-0 cursor-pointer text-xs p-0'
+            : 'language-button cursor-pointer'
+        }
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         title="Change language"
       >
-        <Globe2 size={16} /> {currentLabel} <ChevronDown size={14} />
+        <Globe2 size={variant === 'strip' ? 12 : 16} /> {currentLabel} <ChevronDown size={variant === 'strip' ? 11 : 14} />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl z-[60] overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-72 text-left normal-case tracking-normal bg-white border border-slate-200 rounded-2xl shadow-xl z-[60] overflow-hidden">
           <div className="p-2.5 border-b border-slate-100">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />

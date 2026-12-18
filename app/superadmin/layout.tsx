@@ -1,5 +1,7 @@
 'use client';
 
+import { fetchServiceCards, getStoredServices } from '@/lib/serviceStorage';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -224,15 +226,9 @@ export default function SuperAdminLayout({
       })
       .catch(() => { });
 
-    // Fetch service cards count
-    fetch(`${apiBase}/service-cards`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setServiceCount(data.length);
-        }
-      })
-      .catch(() => { });
+    // Service cards count (refreshed whenever cards are created, moved or deleted).
+    const recountServices = () => setServiceCount(getStoredServices().length);
+    fetchServiceCards().then(recountServices).catch(() => { });
 
     // Fetch agents count
     fetch(`${apiBase}/agents`)
@@ -338,6 +334,7 @@ export default function SuperAdminLayout({
     window.addEventListener('superadmin_programs_updated', handleProgramsUpdate);
     window.addEventListener('agency_office_locations_updated', handleOfficeUpdate);
     window.addEventListener('employee_requests_updated', fetchRequestsCounts);
+    window.addEventListener('agency_services_updated', recountServices);
     return () => {
       clearInterval(walletPollInterval);
       window.removeEventListener('company_trials_updated', fetchTrialCount);
@@ -346,6 +343,7 @@ export default function SuperAdminLayout({
       window.removeEventListener('superadmin_programs_updated', handleProgramsUpdate);
       window.removeEventListener('agency_office_locations_updated', handleOfficeUpdate);
       window.removeEventListener('employee_requests_updated', fetchRequestsCounts);
+      window.removeEventListener('agency_services_updated', recountServices);
     };
   }, [isLoginPage]);
 
@@ -721,6 +719,7 @@ export default function SuperAdminLayout({
       <div className="top-strip z-50 print:hidden">
         <span>Official Super Administrator Portal</span>
         <div className="flex items-center gap-4">
+          <LanguageSwitcher variant="strip" />
           <Link
             href="/companies"
             className="inline-flex items-center gap-1 text-amber-300 hover:text-white font-bold transition-colors no-underline text-xs"
