@@ -108,9 +108,12 @@ export function sortCards(cards: ServiceCard[]): ServiceCard[] {
 }
 
 /**
- * Initial fallback list mapping static default services
+ * Fallback list (used before the backend answers): only the shared core cards.
+ * The old default cards were removed; every program now has its own cards.
  */
-const initialDefaultCards: ServiceCard[] = defaultServices.map((s, index) => ({
+const initialDefaultCards: ServiceCard[] = defaultServices
+  .filter((s) => s.id === 'customer' || s.id === 'document-download')
+  .map((s, index) => ({
   id: s.id,
   title: s.title,
   description: s.description,
