@@ -8,12 +8,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Edit2,
   FileSpreadsheet,
   History,
   RotateCcw,
   Search,
 } from 'lucide-react';
 import {
+  CompanyCostDocument,
   CustomerCompanyCostRecord,
   fetchCustomerCompanyCosts,
   getStoredCompanyCosts,
@@ -22,6 +24,8 @@ import { CustomerRecord, fetchCustomersFromBackend, getStoredCustomers } from '@
 import { Company } from '@/lib/companies';
 import { fetchCompaniesFromBackend, getStoredCompanies } from '@/lib/companyStorage';
 import { ProgramRecord, fetchPrograms, getStoredPrograms } from '@/lib/programStorage';
+import { ServiceCard, fetchServiceCards, getStoredServices } from '@/lib/serviceStorage';
+import { resolveCostProgram } from '@/lib/costProgram';
 
 const PAGE_SIZE = 10;
 
@@ -40,6 +44,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [programs, setPrograms] = useState<ProgramRecord[]>([]);
+  const [services, setServices] = useState<ServiceCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -56,12 +61,14 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
     setCustomers(getStoredCustomers());
     setCompanies(getStoredCompanies());
     setPrograms(getStoredPrograms());
+    setServices(getStoredServices());
 
     Promise.allSettled([
       fetchCustomerCompanyCosts().then((list) => Array.isArray(list) && setRecords(list)),
       fetchCustomersFromBackend().then((list) => Array.isArray(list) && list.length > 0 && setCustomers(list)),
       fetchCompaniesFromBackend().then((list) => Array.isArray(list) && list.length > 0 && setCompanies(list)),
-      fetchPrograms().then((list) => Array.isArray(list) && list.length > 0 && setPrograms(list)),
+      fetchPrograms().then((list) => Array.isArray(list) && setPrograms(list)),
+      fetchServiceCards().then((list) => Array.isArray(list) && list.length > 0 && setServices(list)),
     ]).finally(() => setIsLoading(false));
 
     const handler = () => setRecords(getStoredCompanyCosts());
@@ -83,12 +90,8 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
     return match ? match.name : companyId;
   };
 
-  const getProgramName = (record: CustomerCompanyCostRecord) => {
-    const customer = customerById.get(String(record.customer_id));
-    if (customer?.program_name) return customer.program_name;
-    const program = programs.find((p) => String(p.id) === String(customer?.program_id));
-    return program?.name || '—';
-  };
+  const getProgramName = (record: CustomerCompanyCostRecord) =>
+    resolveCostProgram(record, customerById.get(String(record.customer_id)), programs, services)?.name || '—';
 
   const scopedRecords = useMemo(() => {
     if (!allowedCompanyIds) return records;
@@ -102,15 +105,16 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopedRecords, companies]);
 
+  // Every program the user can see (Master Admin: scoped inside fetchPrograms), plus any found on records
   const programOptions = useMemo(() => {
-    const names = new Set<string>();
+    const names = new Set<string>(programs.map((p) => p.name));
     scopedRecords.forEach((r) => {
       const name = getProgramName(r);
       if (name && name !== '—') names.add(name);
     });
     return Array.from(names).sort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopedRecords, customerById, programs]);
+  }, [scopedRecords, customerById, programs, services]);
 
   const categoryOptions = useMemo(
     () => Array.from(new Set(scopedRecords.map((r) => r.expense_category).filter(Boolean))).sort(),
@@ -151,15 +155,28 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
         String(b.expense_date || b.created_at || '').localeCompare(String(a.expense_date || a.created_at || ''))
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopedRecords, searchTerm, companyFilter, programFilter, categoryFilter, statusFilter, dateFrom, dateTo, customerById, programs]);
+  }, [scopedRecords, searchTerm, companyFilter, programFilter, categoryFilter, statusFilter, dateFrom, dateTo, customerById, programs, services]);
 
   useEffect(() => {
     setPage(1);
   }, [searchTerm, companyFilter, programFilter, categoryFilter, statusFilter, dateFrom, dateTo]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  // One row per cost document (a record without documents still gets one row)
+  const historyRows = useMemo(
+    () =>
+      filteredRecords.flatMap((r) => {
+        const docs = Array.isArray(r.documents) ? r.documents : [];
+        if (docs.length === 0) return [{ key: `${r.id}`, record: r, doc: null as CompanyCostDocument | null }];
+        return docs.map((d, i) => ({ key: `${r.id}-${d.id || i}`, record: r, doc: d as CompanyCostDocument | null }));
+      }),
+    [filteredRecords]
+  );
+  const rowAmount = (row: { record: CustomerCompanyCostRecord; doc: CompanyCostDocument | null }) =>
+    Number(row.doc ? row.doc.value : row.record.total_cost_amount) || 0;
+
+  const totalPages = Math.max(1, Math.ceil(historyRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const pageRecords = filteredRecords.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageRows = historyRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const filteredTotal = filteredRecords.reduce((sum, r) => sum + (Number(r.total_cost_amount) || 0), 0);
 
   const hasActiveFilters =
@@ -185,11 +202,11 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
     `RM ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const handleExport = () => {
-    if (filteredRecords.length === 0) {
+    if (historyRows.length === 0) {
       alert('No cost history to export.');
       return;
     }
-    const rows: Record<string, string | number>[] = filteredRecords.map((r, idx) => ({
+    const rows: Record<string, string | number>[] = historyRows.map(({ record: r, doc }, idx) => ({
       SL: idx + 1,
       'Expense Date': r.expense_date || '—',
       'Reference No': r.reference_no || '—',
@@ -200,10 +217,8 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
       Program: getProgramName(r),
       'Cost Category': r.expense_category || '—',
       'Payment Source': r.payment_source || '—',
-      Documents: (r.documents || [])
-        .map((d) => `${d.name} (RM ${Number(d.value || 0).toFixed(2)})`)
-        .join('; ') || '—',
-      'Total Cost (RM)': Number(r.total_cost_amount || 0).toFixed(2),
+      'Expense Receiver Name': doc?.name || '—',
+      'Amount (RM)': Number(doc ? doc.value : r.total_cost_amount || 0).toFixed(2),
       Status: r.status,
       'Recorded At': r.created_at ? String(r.created_at).replace('T', ' ').slice(0, 16) : '—',
     }));
@@ -218,8 +233,8 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
       Program: '',
       'Cost Category': '',
       'Payment Source': '',
-      Documents: 'TOTAL',
-      'Total Cost (RM)': filteredTotal.toFixed(2),
+      'Expense Receiver Name': 'TOTAL',
+      'Amount (RM)': filteredTotal.toFixed(2),
       Status: '',
       'Recorded At': '',
     });
@@ -237,6 +252,13 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
       {/* Header */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href={costPageRoute}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors shrink-0"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </Link>
           <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-100">
             <History size={22} />
           </div>
@@ -246,23 +268,6 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
               Every cost record ever saved. Filter and export the history.
             </p>
           </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            href={costPageRoute}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083b7d] no-underline transition-colors"
-          >
-            <ArrowLeft size={14} />
-            <span>Back to Cost Amount</span>
-          </Link>
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer transition-colors"
-          >
-            <Download size={14} />
-            <span>Export Excel</span>
-          </button>
         </div>
       </div>
 
@@ -340,11 +345,21 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0 flex items-center gap-2">
             <FileSpreadsheet size={15} className="text-indigo-600" />
-            Cost History ({filteredRecords.length})
+            Cost History ({historyRows.length})
           </h3>
-          <span className="text-xs text-slate-600">
-            Total: <strong className="font-mono text-indigo-900">{formatRM(filteredTotal)}</strong>
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-600">
+              Total: <strong className="font-mono text-indigo-900">{formatRM(filteredTotal)}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer transition-colors"
+            >
+              <Download size={14} />
+              <span>Export Excel</span>
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -360,21 +375,24 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
                 <th className="py-3 px-4 min-w-[160px]">Company</th>
                 <th className="py-3 px-4 min-w-[130px]">Program</th>
                 <th className="py-3 px-4 min-w-[170px]">Category</th>
-                <th className="py-3 px-4 min-w-[200px]">Documents</th>
-                <th className="py-3 px-4 min-w-[130px] text-right">Total Cost</th>
+                <th className="py-3 px-4 min-w-[180px]">Expense Receiver Name</th>
+                <th className="py-3 px-4 min-w-[130px] text-right">Amount</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">Status</th>
+                <th className="py-3 px-4 min-w-[80px] text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {pageRecords.length === 0 ? (
+              {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400">
+                  <td colSpan={13} className="py-12 text-center text-slate-400">
                     {isLoading && records.length === 0 ? 'Loading cost history...' : 'No cost history found for these filters.'}
                   </td>
                 </tr>
               ) : (
-                pageRecords.map((r, idx) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70 transition-colors align-top">
+                pageRows.map((row, idx) => {
+                  const { record: r, doc } = row;
+                  return (
+                  <tr key={row.key} className="hover:bg-slate-50/70 transition-colors align-top">
                     <td className="py-3 px-4 text-center font-mono text-slate-400">
                       {(currentPage - 1) * PAGE_SIZE + idx + 1}
                     </td>
@@ -386,22 +404,9 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
                     <td className="py-3 px-4 text-slate-700">{getCompanyName(r.company_id)}</td>
                     <td className="py-3 px-4 text-slate-700">{getProgramName(r)}</td>
                     <td className="py-3 px-4 text-slate-700">{r.expense_category || '—'}</td>
-                    <td className="py-3 px-4 text-slate-600">
-                      {(r.documents || []).length === 0 ? (
-                        '—'
-                      ) : (
-                        <ul className="m-0 p-0 list-none space-y-0.5">
-                          {r.documents.map((d) => (
-                            <li key={d.id} className="flex justify-between gap-2">
-                              <span className="truncate">{d.name}</span>
-                              <span className="font-mono text-slate-500 shrink-0">RM {Number(d.value || 0).toFixed(2)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
+                    <td className="py-3 px-4 font-semibold text-slate-800">{doc?.name || '—'}</td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-indigo-950 whitespace-nowrap">
-                      {formatRM(r.total_cost_amount)}
+                      {formatRM(rowAmount(row))}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span
@@ -416,18 +421,29 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
                         {r.status}
                       </span>
                     </td>
+                    <td className="py-3 px-4 text-center">
+                      <Link
+                        href={`${costPageRoute}?edit=${encodeURIComponent(String(r.id))}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-600 hover:text-blue-600 text-[11px] font-semibold no-underline"
+                        title="Edit record"
+                      >
+                        <Edit2 size={12} />
+                        <span>Edit</span>
+                      </Link>
+                    </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        {filteredRecords.length > PAGE_SIZE && (
+        {historyRows.length > PAGE_SIZE && (
           <div className="p-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600">
             <span>
-              Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredRecords.length)} of{' '}
-              {filteredRecords.length}
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, historyRows.length)} of{' '}
+              {historyRows.length}
             </span>
             <div className="flex items-center gap-1">
               <button

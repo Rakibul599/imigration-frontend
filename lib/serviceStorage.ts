@@ -37,17 +37,32 @@ export function filterCardsForPrograms(cards: ServiceCard[], programIds: Array<s
 }
 
 /**
- * Sort one program's cards: by the program's saved order when it has one, otherwise
- * (and for cards added after the last reorder) by their priority number.
+ * Put the shared core cards at their own rank (order_num, e.g. 1 = first) inside a list
+ * of program cards. A core card has the same rank in every program.
+ */
+export function placeCoreCards(programCards: ServiceCard[], coreCards: ServiceCard[]): ServiceCard[] {
+  const result = [...programCards];
+  sortCards(coreCards).forEach((card) => {
+    const rank = typeof card.order_num === 'number' && !isNaN(card.order_num) ? card.order_num : result.length + 1;
+    result.splice(Math.max(0, Math.min(result.length, rank - 1)), 0, card);
+  });
+  return result;
+}
+
+/**
+ * Sort one program's cards: its own cards by the program's saved order when it has one,
+ * otherwise (and for cards added after the last reorder) by their priority number; the
+ * shared core cards keep their own rank.
  */
 export function sortCardsForProgram(cards: ServiceCard[], savedOrder?: Array<number | string> | null): ServiceCard[] {
-  const sorted = sortCards(cards);
-  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return sorted;
+  const core = cards.filter((card) => isCoreServiceCard(card));
+  const sorted = sortCards(cards.filter((card) => !isCoreServiceCard(card)));
+  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return placeCoreCards(sorted, core);
 
   const position = new Map(savedOrder.map((id, idx) => [String(id), idx]));
   const positionOf = (card: ServiceCard) => (card.db_id != null ? position.get(String(card.db_id)) : undefined);
 
-  return sorted
+  const ordered = sorted
     .map((card, idx) => ({ card, idx, pos: positionOf(card) }))
     .sort((a, b) => {
       if (a.pos !== undefined && b.pos !== undefined) return a.pos - b.pos;
@@ -56,26 +71,27 @@ export function sortCardsForProgram(cards: ServiceCard[], savedOrder?: Array<num
       return a.idx - b.idx;
     })
     .map((entry) => entry.card);
+  return placeCoreCards(ordered, core);
 }
 
 /**
- * Cards for one or more programs, each program in its own order (programs in the given
- * order). A core card is listed once, where its first program places it.
+ * Cards for one or more programs: each program's own cards in that program's order
+ * (programs in the given order), with the shared core cards once, at their own rank.
  */
 export function orderCardsForPrograms(
   cards: ServiceCard[],
   programs: Array<{ id: number | string; service_card_order?: Array<number | string> | null }>
 ): ServiceCard[] {
   const seen = new Set<string>();
-  const result: ServiceCard[] = [];
+  const programCards: ServiceCard[] = [];
   programs.forEach((program) => {
     sortCardsForProgram(filterCardsForPrograms(cards, [program.id]), program.service_card_order).forEach((card) => {
-      if (seen.has(card.id)) return;
+      if (isCoreServiceCard(card) || seen.has(card.id)) return;
       seen.add(card.id);
-      result.push(card);
+      programCards.push(card);
     });
   });
-  return result;
+  return placeCoreCards(programCards, cards.filter((card) => isCoreServiceCard(card)));
 }
 
 /** Convert a backend service card row into the shape the UI uses. */
@@ -334,9 +350,8 @@ export async function reorderServiceCards(
   newOrderList: ServiceCard[],
   programId?: number | string | null
 ): Promise<ServiceCard[]> {
-  const reordered: ServiceCard[] = newOrderList.map((card, idx) =>
-    programId != null && isCoreServiceCard(card) ? card : { ...card, order_num: idx + 1 }
-  );
+  // Every card (core cards too) takes its rank in this list; a core card's rank is shared by all programs.
+  const reordered: ServiceCard[] = newOrderList.map((card, idx) => ({ ...card, order_num: idx + 1 }));
   const reorderedById = new Map(reordered.map((card) => [card.id, card]));
   const others = getStoredServices().filter((card) => !reorderedById.has(card.id));
   const updatedList = sortCards([...others, ...reordered]);
@@ -428,14 +443,14 @@ export function subscribeToServiceChanges(callback: () => void): () => void {
 
 /**
  * Decide whether an uploaded document belongs to a service card.
- * A document tagged with the id of an existing card belongs only to that card;
- * the title/name fallbacks are used only for older documents whose tag does not
- * match any current card id.
+ * A document tagged with a card id belongs only to that card; the title/name
+ * fallbacks are used only for older documents saved without a card id.
  */
 export function documentMatchesService(
   doc: { service_id?: string | null; service_name?: string | null },
   service: Pick<ServiceCard, 'id' | 'title'>,
-  allServices: Pick<ServiceCard, 'id' | 'title'>[] = []
+  // Kept so existing callers do not change; matching no longer needs the other cards.
+  _allServices: Pick<ServiceCard, 'id' | 'title'>[] = []
 ): boolean {
   const docSvcId = (doc.service_id || '').toLowerCase().trim();
   const docSvcName = (doc.service_name || '').toLowerCase().trim();
@@ -444,12 +459,10 @@ export function documentMatchesService(
 
   if (!docSvcId && !docSvcName) return false;
 
+  // A document tagged with a card id belongs only to that card. If that card was deleted the
+  // document shows under no other card (it stays in the "All" lists), even when a title matches.
   if (docSvcId) {
-    if (docSvcId === targetId) return true;
-    const belongsToOtherCard = allServices.some(
-      (s) => (s.id || '').toLowerCase().trim() === docSvcId
-    );
-    if (belongsToOtherCard) return false;
+    return docSvcId === targetId;
   }
 
   const compactTitle = (value: string) => value.replace(/[\s_-]+/g, '');

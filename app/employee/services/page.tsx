@@ -333,7 +333,7 @@ export default function EmployeeServicesPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredServices.map((card, index) => {
           const docCount = docCountsPerCard[card.id] || 0;
-          const isSystemCard = card.id === 'customer' || card.id === 'document-download';
+          const isSystemCard = card.id === 'customer';
           const animClass = getServiceCardAnimationClass(cardAnimation, index);
 
           return (

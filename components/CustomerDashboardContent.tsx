@@ -124,7 +124,7 @@ const DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS: PageStatCardConfig[] = [
   { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: '', icon: 'Target', order_num: 9, metric_type: 'target_wallet' },
   { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 10, metric_type: 'deposit_wallet' },
   { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 11, metric_type: 'refund_wallet' },
-  { id: 'pending_amount', title: 'Total Customer Pending Amount', subtitle: '', icon: 'Clock', order_num: 12, metric_type: 'pending_wallet' },
+  { id: 'pending_amount', title: 'Total Customer Target Due Amount', subtitle: '', icon: 'Clock', order_num: 12, metric_type: 'pending_wallet' },
   { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 13, metric_type: 'cost_wallet' },
   { id: 'total_profit', title: 'Total Profit Amount', subtitle: '', icon: 'TrendingUp', order_num: 14, metric_type: 'profit_wallet' },
 ];
@@ -140,7 +140,7 @@ const CUSTOMER_CARD_METRIC_OPTIONS = [
   { id: 'future_customers', label: 'Total Future Customer (Live Count)' },
   { id: 'target_wallet', label: 'Total Customer Target Amount (RM Value)' },
   { id: 'deposit_wallet', label: 'Total Customer Deposit Amount (RM Value)' },
-  { id: 'pending_wallet', label: 'Total Customer Pending Amount (RM Value)' },
+  { id: 'pending_wallet', label: 'Total Customer Target Due Amount (RM Value)' },
   { id: 'cost_wallet', label: 'Total Customer Cost Amount (RM Value)' },
   { id: 'refund_wallet', label: 'Total Customer Refund Amount (RM Value)' },
   { id: 'profit_wallet', label: 'Total Profit Amount (RM Value)' },
@@ -234,7 +234,17 @@ export default function CustomerDashboardContent({
     if (typeof window !== 'undefined') {
       setCurrentUser(getCurrentUser());
     }
-    const stored = getStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
+    const storedRaw = getStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
+    // The pending card was renamed: a browser that still has the old default name gets the new one
+    const renamedPending = storedRaw.some((c) => c.id === 'pending_amount' && c.title === 'Total Customer Pending Amount');
+    const stored = renamedPending
+      ? storedRaw.map((c) =>
+          c.id === 'pending_amount' && c.title === 'Total Customer Pending Amount'
+            ? { ...c, title: 'Total Customer Target Due Amount' }
+            : c
+        )
+      : storedRaw;
+    if (renamedPending) saveStoredPageCards('customer_dashboard', stored);
     const sorted = [...stored].sort((a, b) => (a.order_num || 0) - (b.order_num || 0));
     const depositIdx = sorted.findIndex((c) => c.id === 'deposit_amount' || c.metric_type === 'deposit_wallet');
     const refundIdx = sorted.findIndex((c) => c.id === 'refund_amount' || c.metric_type === 'refund_wallet');

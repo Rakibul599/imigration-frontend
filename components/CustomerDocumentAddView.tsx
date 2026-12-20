@@ -136,14 +136,18 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
       .filter((p): p is ProgramRecord => Boolean(p));
   }, [programs, company, customer]);
 
-  /** Service cards of one program, in that program's order (core cards are not uploadable). */
+  /**
+   * Service cards of one program, in that program's order. The shared document card
+   * (document-download) takes files in every program; the Customer card does not.
+   */
   const cardsOfProgram = (programId: string): ServiceCard[] => {
     if (!programId) return [];
     const program = programs.find((p) => String(p.id) === programId);
+    // Sort with every core card so ranks match the portal, then leave the Customer card out
     return sortCardsForProgram(
-      services.filter((s) => !isCoreServiceCard(s) && String(s.program_id ?? '') === programId),
+      services.filter((s) => isCoreServiceCard(s) || String(s.program_id ?? '') === programId),
       program?.service_card_order
-    );
+    ).filter((s) => s.id === 'document-download' || !isCoreServiceCard(s));
   };
 
   const customerProgramId = customer?.program_id ? String(customer.program_id).trim() : '';

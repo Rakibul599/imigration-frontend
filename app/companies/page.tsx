@@ -512,9 +512,11 @@ export default function CompaniesPage() {
     // 3. Foreign Worker Pending Wallet (only real recorded pending)
     const walletPending = typeof comp.pendingWallet === 'number' ? comp.pendingWallet : 0;
 
-    // 4. Combined Due
-    const recordedDue = invoiceDue + customerDue;
-    const totalDue = recordedDue + walletPending;
+    // 4. Due Amount = the company's own subscription due only (worker dues are not part of it),
+    //    and a Free Plan company never has a subscription due.
+    const subscriptionDue = isCompanyOnFreePlan(comp) ? 0 : invoiceDue;
+    const recordedDue = subscriptionDue;
+    const totalDue = subscriptionDue;
 
     return {
       invoiceDue,
@@ -1150,6 +1152,10 @@ export default function CompaniesPage() {
 
                       {/* 4. Due Amount */}
                       <td className="py-3 px-4 border-r border-slate-200 align-middle">
+                        {compIsFree ? (
+                          // Free Plan: no subscription due at all
+                          <span className="font-mono text-xs font-semibold text-slate-800">—</span>
+                        ) : (
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-baseline gap-1">
                             <span className="text-[10px] text-slate-400 font-mono font-semibold">RM</span>
@@ -1182,6 +1188,7 @@ export default function CompaniesPage() {
                             </span>
                           )}
                         </div>
+                        )}
                       </td>
 
                       {/* 5. Expire Date */}

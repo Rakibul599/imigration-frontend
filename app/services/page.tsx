@@ -6,7 +6,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   ArrowUpRight,
   Building2,
   Calendar,
@@ -719,11 +718,11 @@ function ServicesContent() {
 
   const getCardHref = (service: ServiceCard) => {
     const isCoreCustomer = service.id === 'customer';
-    const isCoreDocDownload = service.id === 'document-download';
 
     const p = new URLSearchParams();
     p.set('company', activeCompany.id);
-    if (!isCoreCustomer && !isCoreDocDownload) {
+    if (!isCoreCustomer) {
+      // Every card (the shared document card too) opens only its own files
       p.set('service', service.id);
     }
     if (selectedProgram && selectedProgram !== 'ALL') {
@@ -775,7 +774,7 @@ function ServicesContent() {
     const modalParam = searchParams.get('serviceModal');
     if (modalParam && serviceList.length > 0) {
       const matched = serviceList.find((s) => s.id === modalParam);
-      if (matched && matched.id !== 'customer' && matched.id !== 'document-download') {
+      if (matched && matched.id !== 'customer') {
         if (!currentUser || (currentUser.role !== 'Employee' && currentUser.role !== 'Customer') || hasServiceCardAccess(matched.id, matched.title, currentUser)) {
           setSelectedServiceModal(matched);
         }
@@ -828,31 +827,6 @@ function ServicesContent() {
 
     return list.length > 0 ? list.join(', ') : 'General Services';
   }, [activeCompany, companyCustomers]);
-
-  // Compute document count per service card for the active company (filtered by program & year)
-  const activeCompanyDocCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    companyCustomers.forEach((cust) => {
-      // 1. Filter by Program
-      if (!matchesProgram(cust, selectedProgram, allPrograms)) return;
-
-      if (Array.isArray(cust.documents)) {
-        cust.documents.forEach((doc) => {
-          // 2. Filter by Year
-          if (!matchesYear(cust, doc, selectedYear)) return;
-
-          serviceList.forEach((s) => {
-            const isMatch = documentMatchesService(doc, s, serviceList);
-
-            if (isMatch) {
-              counts[s.id] = (counts[s.id] || 0) + 1;
-            }
-          });
-        });
-      }
-    });
-    return counts;
-  }, [companyCustomers, serviceList, selectedProgram, selectedYear, allPrograms]);
 
   // Compute documents list matching currently opened service card modal (filtered by program & year)
   const modalDocuments = useMemo(() => {
@@ -1289,22 +1263,11 @@ function ServicesContent() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
               {filteredServices.map((service, index) => {
-                const isCoreCustomer = service.id === 'customer';
-                const isCoreDocDownload = service.id === 'document-download';
                 const isCardVerified = verifiedServiceParam === service.id;
-                const docCount = activeCompanyDocCounts[service.id] || 0;
 
                 // Routing:
                 // Carries selected Company, Service, Program, and Year to target page
                 const cardHref = getCardHref(service);
-
-                const actionText = isCoreCustomer
-                  ? 'Open Customers'
-                  : isCoreDocDownload
-                  ? 'Download Documents'
-                  : docCount > 0
-                  ? `Download Documents (${docCount})`
-                  : 'Download Documents';
 
                 const CardElement = Link;
                 const animClass = getServiceCardAnimationClass(cardAnimation, index);
@@ -1329,65 +1292,21 @@ function ServicesContent() {
                           }`
                     }`}
                   >
-                    {/* Service Image */}
-                    <div className="flex items-center justify-center h-[120px] w-full mb-4 pointer-events-none">
+                    {/* Title on top */}
+                    <h3 className={`text-[17px] font-bold leading-snug m-0 w-full pointer-events-none transition-colors ${
+                      isGlass ? 'text-slate-900 group-hover:text-[var(--glass-text-accent,#0284c7)]' : 'text-slate-900 group-hover:text-[#0b4da2]'
+                    }`}>
+                      {service.title}
+                    </h3>
+
+                    {/* Logo / icon in the middle */}
+                    <div className="flex flex-1 items-center justify-center w-full pointer-events-none">
                       <img
                         src={getFileUrl(service.image)}
                         alt={service.title}
-                        className="max-h-[110px] max-w-[170px] w-auto h-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.04)] group-hover:scale-105 transition-transform duration-300 pointer-events-none"
+                        className="max-h-[120px] max-w-[180px] w-auto h-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.04)] group-hover:scale-105 transition-transform duration-300 pointer-events-none"
                         loading="lazy"
                       />
-                    </div>
-
-                    {/* Service Info */}
-                    <div className="flex flex-col items-center flex-1 justify-start w-full pointer-events-none">
-                      <div className="flex flex-col items-center gap-1.5 justify-center pointer-events-none">
-                        <h3 className={`text-[17px] font-bold leading-snug m-0 pointer-events-none transition-colors ${
-                          isGlass ? 'text-slate-900 group-hover:text-[var(--glass-text-accent,#0284c7)]' : 'text-slate-900 group-hover:text-[#0b4da2]'
-                        }`}>
-                          {service.title}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-1 flex-wrap justify-center">
-                          {service.tag && (
-                            <span className={`inline-block border text-[9px] font-bold tracking-wider px-2.5 py-0.5 rounded-full pointer-events-none ${
-                              isGlass
-                                ? 'bg-sky-500/10 border-sky-400/30 text-sky-700'
-                                : 'bg-blue-50 border-blue-200 text-blue-600'
-                            }`}>
-                              {service.tag}
-                            </span>
-                          )}
-                          {!isCoreCustomer && !isCoreDocDownload && docCount > 0 && (
-                            <span className="inline-flex items-center gap-1 bg-purple-50 border border-purple-200 text-purple-700 text-[9px] font-bold tracking-wider px-2 py-0.5 rounded-full pointer-events-none">
-                              <FileText size={10} /> {docCount} Files Attached
-                            </span>
-                          )}
-                          {isCardVerified && (
-                            <span className="inline-flex items-center gap-1 bg-emerald-100 border border-emerald-300 text-emerald-800 text-[9px] font-bold tracking-wider px-2 py-0.5 rounded-full pointer-events-none">
-                              <CheckCircle2 size={10} className="text-emerald-600" /> Active
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p className={`text-[13px] leading-relaxed mt-2.5 max-w-[280px] pointer-events-none ${
-                        isGlass ? 'text-slate-600' : 'text-slate-500'
-                      }`}>
-                        {service.description}
-                      </p>
-                    </div>
-
-                    {/* Card Action Link */}
-                    <div className={`mt-4 pt-3 border-t w-full flex items-center justify-between text-xs pointer-events-none ${
-                      isGlass ? 'border-white/50 text-slate-600' : 'border-slate-100 text-slate-500'
-                    }`}>
-                      <span className={`text-[11px] font-medium ${isGlass ? 'text-slate-500' : 'text-slate-400'}`}>
-                        {isCoreCustomer ? 'Official Portal' : 'Download Service Repository'}
-                      </span>
-                      <span className={`inline-flex items-center gap-1 font-semibold group-hover:translate-x-1 transition-transform ${
-                        isGlass ? 'text-[var(--glass-text-accent,#0b4da2)]' : 'text-[#0b4da2]'
-                      }`}>
-                        {actionText} <ArrowRight size={14} />
-                      </span>
                     </div>
                   </CardElement>
                 );

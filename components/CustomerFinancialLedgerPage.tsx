@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import * as XLSX from 'xlsx';
+import * as XLSX from 'xlsx-js-style';
 import {
   Wallet,
   ArrowDownLeft,
@@ -11,10 +11,13 @@ import {
   Target,
   TrendingUp,
   Clock,
+  FileSpreadsheet,
   Printer,
   Download,
   Eye,
   X,
+  Pencil,
+  Save,
   ArrowLeft,
   Search,
   Calendar,
@@ -56,6 +59,10 @@ import {
   getStoredCustomerRefunds,
   fetchCustomerCompanyCosts,
   getStoredCompanyCosts,
+  saveCustomerTarget,
+  saveCustomerDeposit,
+  saveCustomerRefund,
+  saveCompanyCost,
 } from '@/lib/customerFinanceStorage';
 import { useDashboardCardDesign } from '@/lib/themeSettings';
 
@@ -111,6 +118,25 @@ function CustomerFinancialLedgerContent({
 
   // Document preview modal
   const [previewDocument, setPreviewDocument] = useState<{ url: string; title: string; filename?: string } | null>(null);
+
+  // Edit a ledger row (target / deposit / refund / cost). There is no delete here on purpose.
+  type EditForm = {
+    type: UnifiedTransactionItem['type'];
+    id: string | number;
+    date: string;
+    amount: string;
+    amountLocked: boolean;
+    method: string;
+    bank: string;
+    reference: string;
+    purpose: string;
+    status: string;
+    remarks: string;
+  };
+  const [editForm, setEditForm] = useState<EditForm | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
 
   // Load data from Backend APIs with localStorage fallback
   const loadData = async () => {
@@ -215,7 +241,7 @@ function CustomerFinancialLedgerContent({
 
   // Wallet Calculations
   // Clean Database Guarantee: If records are cleared, all values strictly fall back to 0.00!
-  const { totalTarget, totalDeposited, pendingBalance, totalRefunded, totalProfit } = useMemo(() => {
+  const { totalTarget, totalDeposited, pendingBalance, totalRefunded, totalCost, totalProfit } = useMemo(() => {
     const tgt = customerTargets.reduce((sum, t) => sum + (Number(t.target_amount) || 0), 0);
     const dep = customerDeposits.reduce((sum, d) => sum + (Number(d.deposit_amount) || 0), 0);
     const ref = customerRefunds.reduce((sum, r) => sum + (Number(r.refund_amount) || 0), 0);
@@ -230,6 +256,7 @@ function CustomerFinancialLedgerContent({
       totalDeposited: dep,
       pendingBalance: pending,
       totalRefunded: ref,
+      totalCost: cst,
       totalProfit: profit,
     };
   }, [customerTargets, customerDeposits, customerRefunds, customerCosts]);
@@ -294,10 +321,61 @@ function CustomerFinancialLedgerContent({
       remarks: c.remarks,
     }));
 
+    // Statement order: the target packages first (what the customer has to pay), then every
+    // payment and cost from oldest to newest, so each row's running balance reads top to bottom.
+    const typeRank: Record<UnifiedTransactionItem['type'], number> = { target: 0, deposit: 1, refund: 2, cost: 3 };
+    const time = (d: string) => {
+      const t = new Date(d).getTime();
+      return isNaN(t) ? 0 : t;
+    };
     return [...depItems, ...refItems, ...tgtItems, ...cstItems].sort((a, b) => {
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
+      const aTarget = a.type === 'target' ? 0 : 1;
+      const bTarget = b.type === 'target' ? 0 : 1;
+      if (aTarget !== bTarget) return aTarget - bTarget;
+      return time(a.date) - time(b.date) || typeRank[a.type] - typeRank[b.type];
     });
   }, [selectedCustomerId, customerDeposits, customerRefunds, customerTargets, customerCosts]);
+
+  /**
+   * Running Target Due and Profit after each transaction, in statement order (same formulas as
+   * the cards): Target Due = Target − Deposit (never below 0), Profit = Deposit − Refund − Cost.
+   * The last row therefore matches the cards.
+   */
+  const runningBalances = useMemo(() => {
+    const map = new Map<string | number, { due: number; profit: number }>();
+    let tgt = 0;
+    let dep = 0;
+    let ref = 0;
+    let cst = 0;
+    customerTransactions.forEach((tx) => {
+      if (tx.type === 'target') tgt += tx.amount;
+      if (tx.type === 'deposit') dep += tx.amount;
+      if (tx.type === 'refund') ref += tx.amount;
+      if (tx.type === 'cost') cst += tx.amount;
+      map.set(tx.id, { due: Math.max(0, tgt - dep), profit: dep - ref - cst });
+    });
+    return map;
+  }, [customerTransactions]);
+
+  /** Download a slip file; if the browser cannot fetch it, open it in a new tab instead. */
+  const downloadSlip = async (url: string, filename?: string) => {
+    const fileUrl = url.startsWith('data:') ? url : getFileUrl(url);
+    const name = filename || fileUrl.split('/').pop()?.split('?')[0] || 'slip';
+    try {
+      const res = await fetch(fileUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blobUrl = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(fileUrl, '_blank', 'noopener');
+    }
+  };
 
   // Filtered transactions based on activeTab, search, and date range
   const filteredTransactions = useMemo(() => {
@@ -391,7 +469,7 @@ function CustomerFinancialLedgerContent({
             .title { font-size: 20px; font-weight: 800; color: #0b4da2; margin: 0; text-transform: uppercase; }
             .subtitle { font-size: 11px; color: #64748b; margin-top: 3px; }
             .cust-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; }
-            .balances-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px; }
+            .balances-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
             .bal-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; text-align: center; }
             .bal-title { font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px; }
             .bal-amount { font-size: 14px; font-weight: 800; font-family: monospace; }
@@ -439,12 +517,16 @@ function CustomerFinancialLedgerContent({
               <div class="bal-amount" style="color: #047857;">RM ${totalDeposited.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
             <div class="bal-card" style="border-top: 3px solid #f59e0b;">
-              <div class="bal-title">Pending Balance Wallet</div>
+              <div class="bal-title">Total Target Due Wallet</div>
               <div class="bal-amount" style="color: #b45309;">RM ${pendingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
             <div class="bal-card" style="border-top: 3px solid #f43f5e;">
               <div class="bal-title">Refund Wallet</div>
               <div class="bal-amount" style="color: #be123c;">RM ${totalRefunded.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            </div>
+            <div class="bal-card" style="border-top: 3px solid #ea580c;">
+              <div class="bal-title">Cost Wallet</div>
+              <div class="bal-amount" style="color: #c2410c;">RM ${totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
             <div class="bal-card" style="border-top: 3px solid #0b4da2;">
               <div class="bal-title">Total Profit Wallet</div>
@@ -487,49 +569,272 @@ function CustomerFinancialLedgerContent({
     }, 400);
   };
 
-  // Export to Excel (.xlsx)
+  const STATUS_OPTIONS: Record<UnifiedTransactionItem['type'], string[]> = {
+    target: ['In Progress', 'Achieved', 'On Hold', 'Cancelled'],
+    deposit: ['Payment Success', 'Payment Pending'],
+    refund: ['Completed', 'Pending', 'Processed', 'Rejected'],
+    cost: ['Paid', 'Incurred', 'Reconciled'],
+  };
+  const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'CDM', 'Cheque', 'Online FPX', 'Direct Debit'];
+
+  /** The stored record behind a ledger row (row ids are "<type>_<record id>"). */
+  const rawRecordId = (tx: UnifiedTransactionItem) => String(tx.id).slice(String(tx.id).indexOf('_') + 1);
+
+  const openEdit = (tx: UnifiedTransactionItem) => {
+    const id = rawRecordId(tx);
+    setEditError(null);
+    if (tx.type === 'target') {
+      const rec = targets.find((r) => String(r.id) === id);
+      if (!rec) return;
+      setEditForm({
+        type: 'target', id: rec.id, date: rec.target_date || '', amount: String(rec.target_amount ?? ''), amountLocked: false,
+        method: rec.payment_terms || '', bank: rec.target_year ? String(rec.target_year) : '', reference: '',
+        purpose: rec.target_category || '', status: rec.status || 'In Progress', remarks: rec.remarks || '',
+      });
+    } else if (tx.type === 'deposit') {
+      const rec = deposits.find((r) => String(r.id) === id);
+      if (!rec) return;
+      const status = rec.verification_status === 'Payment Pending' || rec.verification_status === 'Pending Verification' ? 'Payment Pending' : 'Payment Success';
+      setEditForm({
+        type: 'deposit', id: rec.id, date: rec.deposit_date || '', amount: String(rec.deposit_amount ?? ''), amountLocked: false,
+        method: rec.payment_method || 'Bank Transfer', bank: rec.bank_name || '', reference: rec.receipt_no || '',
+        purpose: rec.purpose || '', status, remarks: rec.remarks || '',
+      });
+    } else if (tx.type === 'refund') {
+      const rec = refunds.find((r) => String(r.id) === id);
+      if (!rec) return;
+      setEditForm({
+        type: 'refund', id: rec.id, date: rec.refund_date || '', amount: String(rec.refund_amount ?? ''), amountLocked: false,
+        method: rec.payment_method || 'Bank Transfer', bank: rec.bank_name || '', reference: rec.receipt_no || '',
+        purpose: rec.purpose || '', status: rec.status || 'Completed', remarks: rec.remarks || '',
+      });
+    } else {
+      const rec = costs.find((r) => String(r.id) === id);
+      if (!rec) return;
+      // The cost total is the sum of its documents' values; it can only be typed when there are none.
+      const hasValuedDocs = Array.isArray(rec.documents) && rec.documents.some((d) => Number(d.value) > 0);
+      setEditForm({
+        type: 'cost', id: rec.id, date: rec.expense_date || '', amount: String(rec.total_cost_amount ?? ''), amountLocked: hasValuedDocs,
+        method: rec.payment_method || '', bank: rec.payment_source || '', reference: rec.reference_no || '',
+        purpose: rec.expense_category || '', status: rec.status || 'Incurred', remarks: rec.remarks || '',
+      });
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editForm) return;
+    const amount = Number(editForm.amount);
+    if (!editForm.amountLocked && (isNaN(amount) || amount < 0)) {
+      setEditError('Please enter a valid amount.');
+      return;
+    }
+    if (!editForm.date) {
+      setEditError('Please choose a date.');
+      return;
+    }
+    setIsSavingEdit(true);
+    setEditError(null);
+    const id = String(editForm.id);
+    try {
+      if (editForm.type === 'target') {
+        const rec = targets.find((r) => String(r.id) === id);
+        if (!rec) throw new Error('Record not found.');
+        await saveCustomerTarget({
+          ...rec,
+          target_date: editForm.date,
+          target_amount: amount,
+          payment_terms: editForm.method,
+          target_year: editForm.bank || rec.target_year,
+          target_category: editForm.purpose,
+          status: editForm.status as CustomerTargetAmountRecord['status'],
+          remarks: editForm.remarks,
+        });
+        const fresh = await fetchCustomerTargets();
+        setTargets(fresh);
+        const saved = fresh.find((r) => String(r.id) === id);
+        if (!saved || Number(saved.target_amount) !== amount) throw new Error('The server did not save the change.');
+      } else if (editForm.type === 'deposit') {
+        const rec = deposits.find((r) => String(r.id) === id);
+        if (!rec) throw new Error('Record not found.');
+        await saveCustomerDeposit({
+          ...rec,
+          deposit_date: editForm.date,
+          deposit_amount: amount,
+          payment_method: editForm.method as CustomerDepositAmountRecord['payment_method'],
+          bank_name: editForm.bank,
+          receipt_no: editForm.reference,
+          purpose: editForm.purpose,
+          verification_status: editForm.status as CustomerDepositAmountRecord['verification_status'],
+          remarks: editForm.remarks,
+        });
+        const fresh = await fetchCustomerDeposits();
+        setDeposits(fresh);
+        const saved = fresh.find((r) => String(r.id) === id);
+        if (!saved || Number(saved.deposit_amount) !== amount) throw new Error('The server did not save the change.');
+      } else if (editForm.type === 'refund') {
+        const rec = refunds.find((r) => String(r.id) === id);
+        if (!rec) throw new Error('Record not found.');
+        await saveCustomerRefund({
+          ...rec,
+          refund_date: editForm.date,
+          refund_amount: amount,
+          payment_method: editForm.method,
+          bank_name: editForm.bank,
+          receipt_no: editForm.reference,
+          purpose: editForm.purpose,
+          status: editForm.status,
+          remarks: editForm.remarks,
+        });
+        const fresh = await fetchCustomerRefunds();
+        setRefunds(fresh);
+        const saved = fresh.find((r) => String(r.id) === id);
+        if (!saved || Number(saved.refund_amount) !== amount) throw new Error('The server did not save the change.');
+      } else {
+        const rec = costs.find((r) => String(r.id) === id);
+        if (!rec) throw new Error('Record not found.');
+        const newTotal = editForm.amountLocked ? Number(rec.total_cost_amount) || 0 : amount;
+        await saveCompanyCost({
+          ...rec,
+          expense_date: editForm.date,
+          total_cost_amount: newTotal,
+          payment_method: editForm.method,
+          payment_source: editForm.bank,
+          reference_no: editForm.reference,
+          expense_category: editForm.purpose,
+          status: editForm.status as CustomerCompanyCostRecord['status'],
+          remarks: editForm.remarks,
+        });
+        const fresh = await fetchCustomerCompanyCosts();
+        setCosts(fresh);
+        const saved = fresh.find((r) => String(r.id) === id);
+        if (!saved || Number(saved.total_cost_amount) !== newTotal) throw new Error('The server did not save the change.');
+      }
+      setEditForm(null);
+      setEditNotice('Transaction updated successfully.');
+      setTimeout(() => setEditNotice(null), 3500);
+    } catch (err: any) {
+      setEditError(err?.message || 'Failed to save the change. Please try again.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  // Export to Excel (.xlsx): same columns as the ledger table, with the wallet summary on top
   const handleExportExcel = () => {
     if (!selectedCustomer) return;
-    if (customerTransactions.length === 0) {
+    if (filteredTransactions.length === 0) {
       alert('No transaction records to export.');
       return;
     }
 
-    const summaryRows = [
+    const headers = [
+      'Date',
+      'Voucher / Ref',
+      'Payment Method',
+      'Bank / Source',
+      'Purpose',
+      'Target (RM)',
+      'Deposit (RM)',
+      'Target Due (RM)',
+      'Refund (RM)',
+      'Cost (RM)',
+      'Profit (RM)',
+      'Slip',
+    ];
+    const lastCol = headers.length - 1;
+    const companyName = selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Worker';
+
+    const rows: (string | number)[][] = [
       ['CUSTOMER FINANCIAL WALLET STATEMENT'],
-      ['Customer Name', selectedCustomer.full_name],
-      ['Passport No', selectedCustomer.passport_no || '—'],
-      ['Employer Company', selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Worker'],
-      ['Statement Date', new Date().toISOString().split('T')[0]],
-      [''],
-      ['WALLET SUMMARY'],
-      ['Total Target Wallet (RM)', totalTarget],
-      ['Total Deposit Wallet (RM)', totalDeposited],
-      ['Pending Balance Wallet (RM)', pendingBalance],
-      ['Refund Wallet (RM)', totalRefunded],
-      ['Total Profit Wallet (RM)', totalProfit],
-      [''],
-      ['ITEMIZED TRANSACTIONS'],
-      ['#', 'Date', 'Type', 'Voucher / Ref', 'Purpose / Category', 'Payment Method', 'Bank / Source', 'Amount (RM)', 'Status', 'Remarks'],
+      [`${selectedCustomer.full_name}  •  Passport: ${selectedCustomer.passport_no || '—'}  •  ${companyName}  •  Statement Date: ${new Date().toISOString().split('T')[0]}`],
+      [],
+      ['Total Target', 'Total Deposit', 'Total Target Due', 'Refund', 'Cost', 'Total Profit'],
+      [totalTarget, totalDeposited, pendingBalance, totalRefunded, totalCost, totalProfit],
+      [],
+      headers,
+    ];
+    const summaryLabelRow = 3;
+    const summaryValueRow = 4;
+    const headerRow = rows.length - 1;
+
+    filteredTransactions.forEach((tx) => {
+      const running = runningBalances.get(tx.id) || { due: 0, profit: 0 };
+      const amountFor = (type: UnifiedTransactionItem['type']) => (tx.type === type ? tx.amount : '');
+      rows.push([
+        tx.date,
+        tx.voucher_no,
+        tx.payment_method,
+        tx.bank_name || '',
+        tx.purpose,
+        amountFor('target'),
+        amountFor('deposit'),
+        running.due,
+        amountFor('refund'),
+        amountFor('cost'),
+        running.profit,
+        tx.receipt_url ? (tx.receipt_url.startsWith('data:') ? 'Attached' : getFileUrl(tx.receipt_url)) : '',
+      ]);
+    });
+    const sum = (type: UnifiedTransactionItem['type']) =>
+      filteredTransactions.filter((t) => t.type === type).reduce((acc, t) => acc + t.amount, 0);
+    const lastRunning = filteredTransactions.length
+      ? runningBalances.get(filteredTransactions[filteredTransactions.length - 1].id) || { due: 0, profit: 0 }
+      : { due: 0, profit: 0 };
+    rows.push(['TOTAL', '', '', '', '', sum('target'), sum('deposit'), lastRunning.due, sum('refund'), sum('cost'), lastRunning.profit, '']);
+    const totalRow = rows.length - 1;
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 28 },
+      { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 40 },
+    ];
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: lastCol } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: lastCol } },
     ];
 
-    const transactionRows = filteredTransactions.map((t, idx) => [
-      idx + 1,
-      t.date,
-      t.type.toUpperCase(),
-      t.voucher_no,
-      t.purpose,
-      t.payment_method,
-      t.bank_name || '—',
-      t.amount,
-      t.status,
-      t.remarks || '',
-    ]);
+    const border = { style: 'thin', color: { rgb: 'CBD5E1' } };
+    const allBorders = { top: border, bottom: border, left: border, right: border };
+    const money = '#,##0.00';
+    const style = (r: number, c: number, st: Record<string, unknown>) => {
+      const ref = XLSX.utils.encode_cell({ r, c });
+      if (ws[ref]) ws[ref].s = st;
+    };
 
-    const fullExportData = [...summaryRows, ...transactionRows];
-    const ws = XLSX.utils.aoa_to_sheet(fullExportData);
+    style(0, 0, { font: { bold: true, sz: 14, color: { rgb: '0B4DA2' } } });
+    style(1, 0, { font: { sz: 10, color: { rgb: '475569' } } });
+    for (let c = 0; c < 6; c++) {
+      style(summaryLabelRow, c, {
+        font: { bold: true, sz: 9, color: { rgb: '475569' } },
+        fill: { fgColor: { rgb: 'F1F5F9' } },
+        alignment: { horizontal: 'center' },
+        border: allBorders,
+      });
+      style(summaryValueRow, c, { font: { bold: true }, numFmt: money, alignment: { horizontal: 'center' }, border: allBorders });
+    }
+    headers.forEach((_, c) =>
+      style(headerRow, c, {
+        font: { bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '0B4DA2' } },
+        alignment: { horizontal: c >= 5 && c <= 10 ? 'right' : 'left', vertical: 'center' },
+        border: allBorders,
+      })
+    );
+    for (let r = headerRow + 1; r <= totalRow; r++) {
+      const isTotal = r === totalRow;
+      headers.forEach((_, c) =>
+        style(r, c, {
+          font: { bold: isTotal },
+          fill: isTotal ? { fgColor: { rgb: 'E2E8F0' } } : undefined,
+          numFmt: c >= 5 && c <= 10 ? money : undefined,
+          alignment: { horizontal: c >= 5 && c <= 10 ? 'right' : 'left' },
+          border: allBorders,
+        })
+      );
+    }
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Wallet_Statement');
+    XLSX.utils.book_append_sheet(wb, ws, 'Wallet Statement');
     XLSX.writeFile(
       wb,
       `wallet_statement_${selectedCustomer.passport_no || selectedCustomer.id}_${new Date().toISOString().split('T')[0]}.xlsx`
@@ -573,16 +878,6 @@ function CustomerFinancialLedgerContent({
             <Printer size={13} />
             <span className="hidden sm:inline">Print A4 Statement</span>
           </button>
-
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={!selectedCustomer}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-          >
-            <Download size={13} />
-            <span className="hidden sm:inline">Export Excel</span>
-          </button>
         </div>
       </header>
 
@@ -600,7 +895,7 @@ function CustomerFinancialLedgerContent({
                   Customer Financial Wallets Overview
                 </h2>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-[#0b4da2]">
-                  Target • Deposit • Pending • Refund • Profit
+                  Target • Deposit • Target Due • Refund • Cost • Profit
                 </span>
               </div>
               <p className="text-xs text-slate-500 m-0">
@@ -735,11 +1030,13 @@ function CustomerFinancialLedgerContent({
         {/* THE 5 REQUIRED WALLET CARDS */}
         {/* 1. Total Target wallet */}
         {/* 2. Total deposit wallet */}
-        {/* 3. Pending balance wallet */}
+        {/* 3. Total target due wallet */}
         {/* 4. refund wallet */}
-        {/* 5. total profit wallet */}
+        {/* 5. cost wallet */}
+        {/* 6. total profit wallet */}
+        {/* (two rows of three cards) */}
         {/* ========================================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Card 1: Total Target wallet */}
           <div
             onClick={() => setActiveTab('targets')}
@@ -796,7 +1093,7 @@ function CustomerFinancialLedgerContent({
             </div>
           </div>
 
-          {/* Card 3: Pending balance wallet */}
+          {/* Card 3: Total target due wallet (target still to be deposited) */}
           <div
             onClick={() => setActiveTab('all')}
             className={`admin-stat-card rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-xs ${
@@ -809,7 +1106,7 @@ function CustomerFinancialLedgerContent({
           >
             <div className="flex items-center justify-between mb-2.5">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
-                Pending Balance Wallet
+                Total Target Due Wallet
               </span>
               <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <Clock size={16} />
@@ -852,7 +1149,35 @@ function CustomerFinancialLedgerContent({
             </div>
           </div>
 
-          {/* Card 5: total profit wallet (NO "company profit" in card title as requested) */}
+          {/* Card 5: cost wallet */}
+          <div
+            onClick={() => setActiveTab('costs')}
+            className={`admin-stat-card rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-xs ${
+              isGlass
+                ? `dashboard-card-glass ${activeTab === 'costs' ? 'ring-2 ring-orange-500' : ''}`
+                : activeTab === 'costs'
+                ? 'ring-2 ring-orange-500 bg-orange-50/50 border-orange-300'
+                : 'bg-white border-slate-200 hover:border-orange-300 hover:shadow-sm'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                Cost Wallet
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                <FileSpreadsheet size={16} />
+              </div>
+            </div>
+            <div className="text-xl sm:text-2xl font-black text-orange-600 font-mono tracking-tight">
+              RM {totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>{customerCosts.length} Costs</span>
+              <span className="font-bold text-orange-600">Filter</span>
+            </div>
+          </div>
+
+          {/* Card 6: total profit wallet (NO "company profit" in card title as requested) */}
           <div
             onClick={() => setActiveTab('all')}
             className={`admin-stat-card rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-xs ${
@@ -935,7 +1260,7 @@ function CustomerFinancialLedgerContent({
 
             {/* Search and Date Range Filter */}
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="relative flex-1 sm:w-56">
+              <div className="relative flex-1 min-w-[200px] sm:w-56">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -975,116 +1300,125 @@ function CustomerFinancialLedgerContent({
                   Clear
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={!selectedCustomer || filteredTransactions.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border-0 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                title="Export the rows shown below to Excel"
+              >
+                <Download size={13} />
+                <span>Export Excel</span>
+              </button>
             </div>
           </div>
 
-          {/* Ledger Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-bold text-[11px]">
+          {/* Ledger Table (scrolls sideways when the columns do not fit) */}
+          <div className="overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[1200px] text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-bold text-[11px] whitespace-nowrap">
                 <tr>
-                  <th className="py-3 px-4">#</th>
                   <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Voucher / Ref No</th>
-                  <th className="py-3 px-4">Purpose / Category</th>
-                  <th className="py-3 px-4">Payment Method / Bank</th>
-                  <th className="py-3 px-4 text-right">Amount (RM)</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-center">Document</th>
+                  <th className="py-3 px-4">Payment Method</th>
+                  <th className="py-3 px-4 text-right">Target (RM)</th>
+                  <th className="py-3 px-4 text-right">Deposit (RM)</th>
+                  <th className="py-3 px-4 text-right">Target Due (RM)</th>
+                  <th className="py-3 px-4 text-right">Refund (RM)</th>
+                  <th className="py-3 px-4 text-right">Cost (RM)</th>
+                  <th className="py-3 px-4 text-right">Profit (RM)</th>
+                  <th className="py-3 px-4 text-center">Slip</th>
+                  <th className="py-3 px-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTransactions.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400 font-medium">
+                    <td colSpan={10} className="py-12 text-center text-slate-400 font-medium">
                       {loading
                         ? 'Loading financial ledger data...'
                         : 'No financial transaction records found for this customer.'}
                     </td>
                   </tr>
                 ) : (
-                  filteredTransactions.map((tx, idx) => {
-                    const isDep = tx.type === 'deposit';
-                    const isRef = tx.type === 'refund';
-                    const isTgt = tx.type === 'target';
-                    const isCst = tx.type === 'cost';
+                  filteredTransactions.map((tx) => {
+                    const running = runningBalances.get(tx.id) || { due: 0, profit: 0 };
+                    const amountCell = (type: UnifiedTransactionItem['type'], color: string) =>
+                      tx.type === type ? (
+                        <span className={color}>{tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      );
 
                     return (
                       <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 text-slate-400 font-mono">{idx + 1}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-700">{tx.date}</td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              isDep
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : isRef
-                                ? 'bg-rose-100 text-rose-800'
-                                : isTgt
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {isDep
-                              ? '+ DEPOSIT'
-                              : isRef
-                              ? '- REFUND'
-                              : isTgt
-                              ? 'TARGET'
-                              : 'EXPENSE'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold text-slate-800">{tx.voucher_no}</td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-800">{tx.purpose}</div>
-                          {tx.remarks && <div className="text-[11px] text-slate-400 mt-0.5 truncate max-w-xs">{tx.remarks}</div>}
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="font-semibold text-slate-700">{tx.date}</div>
+                          <div className="text-[10px] text-slate-400 font-mono mt-0.5" title={tx.purpose}>
+                            {tx.voucher_no}
+                          </div>
                         </td>
                         <td className="py-3 px-4 text-slate-600">
                           <div>{tx.payment_method}</div>
                           {tx.bank_name && (
-                            <div className="text-[10px] text-slate-400 truncate max-w-xs">{tx.bank_name}</div>
+                            <div className="text-[10px] text-slate-400 truncate max-w-[180px]">{tx.bank_name}</div>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-black text-sm">
-                          <span
-                            className={
-                              isDep
-                                ? 'text-emerald-700'
-                                : isRef
-                                ? 'text-rose-600'
-                                : isTgt
-                                ? 'text-purple-700'
-                                : 'text-slate-700'
-                            }
-                          >
-                            {isDep ? '+' : isRef ? '-' : ''} RM {tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
+                        <td className="py-3 px-4 text-right font-mono font-bold">{amountCell('target', 'text-purple-700')}</td>
+                        <td className="py-3 px-4 text-right font-mono font-bold">{amountCell('deposit', 'text-emerald-700')}</td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-amber-700" title="Target due after this transaction">
+                          {running.due.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3 px-4 text-center">
-                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                            {tx.status}
-                          </span>
+                        <td className="py-3 px-4 text-right font-mono font-bold">{amountCell('refund', 'text-rose-600')}</td>
+                        <td className="py-3 px-4 text-right font-mono font-bold">{amountCell('cost', 'text-orange-600')}</td>
+                        <td
+                          className={`py-3 px-4 text-right font-mono font-bold ${running.profit < 0 ? 'text-rose-600' : 'text-[#0b4da2]'}`}
+                          title="Profit after this transaction"
+                        >
+                          {running.profit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3 px-4 text-center">
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
                           {tx.receipt_url ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPreviewDocument({
-                                  url: tx.receipt_url!,
-                                  title: `Voucher Document - ${tx.voucher_no}`,
-                                  filename: tx.receipt_filename,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0b4da2] font-semibold text-[11px] transition-colors cursor-pointer border border-blue-200"
-                            >
-                              <Eye size={12} />
-                              <span>View</span>
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewDocument({
+                                    url: tx.receipt_url!,
+                                    title: `Slip - ${tx.voucher_no}`,
+                                    filename: tx.receipt_filename,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0b4da2] font-semibold text-[11px] transition-colors cursor-pointer border border-blue-200"
+                                title="View slip"
+                              >
+                                <Eye size={12} />
+                                <span>View</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadSlip(tx.receipt_url!, tx.receipt_filename)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[11px] transition-colors cursor-pointer border border-emerald-200"
+                                title="Download slip"
+                              >
+                                <Download size={12} />
+                                <span>Download</span>
+                              </button>
+                            </div>
                           ) : (
                             <span className="text-[11px] text-slate-300 font-mono">—</span>
                           )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(tx)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-[11px] transition-colors cursor-pointer border border-amber-200"
+                            title="Edit this transaction"
+                          >
+                            <Pencil size={12} />
+                            <span>Edit</span>
+                          </button>
                         </td>
                       </tr>
                     );
@@ -1095,6 +1429,124 @@ function CustomerFinancialLedgerContent({
           </div>
         </div>
       </main>
+
+      {/* Edit Transaction Modal (no delete) */}
+      {editForm && (() => {
+        const t = editForm.type;
+        const L = {
+          target: { title: 'Edit Target', date: 'Target Due Date', amount: 'Target Amount (RM)', method: 'Payment Terms', bank: 'Target Year', purpose: 'Category', ref: '' },
+          deposit: { title: 'Edit Deposit', date: 'Deposit Date', amount: 'Deposit Amount (RM)', method: 'Payment Method', bank: 'Bank Name', purpose: 'Purpose', ref: 'Receipt / Ref No' },
+          refund: { title: 'Edit Refund', date: 'Refund Date', amount: 'Refund Amount (RM)', method: 'Payment Method', bank: 'Bank Name', purpose: 'Purpose', ref: 'Voucher / Ref No' },
+          cost: { title: 'Edit Cost', date: 'Expense Date', amount: 'Total Cost (RM)', method: 'Payment Method', bank: 'Payment Source', purpose: 'Expense Category', ref: 'Reference No' },
+        }[t];
+        const input = 'w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none';
+        const label = 'block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1';
+        const set = (key: keyof EditForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+          setEditForm((prev) => (prev ? { ...prev, [key]: e.target.value } : prev));
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSaveEdit();
+              }}
+              className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-black text-slate-900 m-0 flex items-center gap-2">
+                  <Pencil size={15} className="text-amber-600" />
+                  {L.title}
+                </h3>
+                <button type="button" onClick={() => setEditForm(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer border-0 bg-transparent">
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className={label}>{L.date} *</label>
+                  <input type="date" required value={editForm.date} onChange={set('date')} className={input} />
+                </div>
+                <div>
+                  <label className={label}>{L.amount} *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    required
+                    value={editForm.amount}
+                    onChange={set('amount')}
+                    disabled={editForm.amountLocked}
+                    className={`${input} font-mono disabled:opacity-60`}
+                  />
+                  {editForm.amountLocked && (
+                    <p className="text-[10px] text-slate-500 mt-1 m-0">Total of the cost documents; change the document values on the Customer Cost page.</p>
+                  )}
+                </div>
+                <div>
+                  <label className={label}>{L.method}</label>
+                  {t === 'deposit' || t === 'refund' ? (
+                    <select value={editForm.method} onChange={set('method')} className={input}>
+                      {Array.from(new Set([...PAYMENT_METHODS, editForm.method].filter(Boolean))).map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input type="text" value={editForm.method} onChange={set('method')} className={input} />
+                  )}
+                </div>
+                <div>
+                  <label className={label}>{L.bank}</label>
+                  <input type="text" value={editForm.bank} onChange={set('bank')} className={input} />
+                </div>
+                {L.ref && (
+                  <div>
+                    <label className={label}>{L.ref}</label>
+                    <input type="text" value={editForm.reference} onChange={set('reference')} className={input} />
+                  </div>
+                )}
+                <div>
+                  <label className={label}>{L.purpose}</label>
+                  <input type="text" value={editForm.purpose} onChange={set('purpose')} className={input} />
+                </div>
+                <div>
+                  <label className={label}>Status</label>
+                  <select value={editForm.status} onChange={set('status')} className={input}>
+                    {Array.from(new Set([...STATUS_OPTIONS[t], editForm.status].filter(Boolean))).map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={label}>Remarks</label>
+                  <textarea rows={2} value={editForm.remarks} onChange={set('remarks')} className={`${input} resize-none`} />
+                </div>
+                {editError && (
+                  <div className="sm:col-span-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{editError}</div>
+                )}
+              </div>
+              <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-slate-100 bg-slate-50 shrink-0">
+                <button type="button" onClick={() => setEditForm(null)} className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white text-xs font-bold cursor-pointer border-0 disabled:opacity-60"
+                >
+                  <Save size={13} />
+                  {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
+      {editNotice && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl border bg-emerald-50 border-emerald-300 text-emerald-900 text-xs font-semibold">
+          {editNotice}
+        </div>
+      )}
 
       {/* Slip Document Preview Modal */}
       {previewDocument && (
@@ -1113,7 +1565,7 @@ function CustomerFinancialLedgerContent({
             <div className="flex-1 p-4 overflow-y-auto flex items-center justify-center bg-slate-50 min-h-[300px]">
               {previewDocument.url.startsWith('data:application/pdf') || previewDocument.url.endsWith('.pdf') ? (
                 <iframe
-                  src={previewDocument.url}
+                  src={previewDocument.url.startsWith('data:') ? previewDocument.url : getFileUrl(previewDocument.url)}
                   className="w-full h-[500px] border-0 rounded-lg shadow-xs"
                   title="PDF Preview"
                 />

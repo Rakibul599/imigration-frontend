@@ -83,12 +83,13 @@ function cardsOfProgram(cards: ServiceCard[], programId: string, programs: Progr
   );
 }
 
-/** Give the reordered program cards their new numbers (1..n); core cards and other programs stay as they are. */
+/**
+ * Give the reordered program cards their new numbers (1..n); other programs stay as they are.
+ * A core card's number is its rank in every program.
+ */
 function applyLocalOrder(all: ServiceCard[], ordered: ServiceCard[]): ServiceCard[] {
   const rank = new Map(ordered.map((card, idx) => [card.id, idx + 1]));
-  return sortCards(
-    all.map((card) => (rank.has(card.id) && !isCoreServiceCard(card) ? { ...card, order_num: rank.get(card.id) } : card))
-  );
+  return sortCards(all.map((card) => (rank.has(card.id) ? { ...card, order_num: rank.get(card.id) } : card)));
 }
 
 /** Convert a card title (or typed slug) into a clean system slug, e.g. "Job Apply" -> "job-apply". */
@@ -1313,8 +1314,8 @@ export default function SuperAdminServicesPage() {
             <form onSubmit={handleSaveCard} className="flex flex-col flex-1 overflow-hidden min-h-0">
               {/* Scrollable Form Body */}
               <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4.5 overscroll-contain">
-                {/* Title & Tag */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Title & Tag (create asks only for the title; the rest is filled in automatically) */}
+                <div className={`grid grid-cols-1 gap-3 ${editingCard ? 'sm:grid-cols-2' : ''}`}>
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                       Card Title *
@@ -1336,6 +1337,7 @@ export default function SuperAdminServicesPage() {
                     />
                   </div>
 
+                  {editingCard && (
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                       Badge Tag (Optional)
@@ -1348,160 +1350,166 @@ export default function SuperAdminServicesPage() {
                       className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-medium outline-none"
                     />
                   </div>
-                </div>
-
-                {/* Program the card belongs to */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Program *
-                  </label>
-                  {!editingCard ? (
-                    <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
-                      <Layers size={12} className="shrink-0" />
-                      <span>{selectedProgramLabel}</span>
-                      <span className="ml-auto text-[10px] font-medium text-blue-700">Card is created under this program</span>
-                    </div>
-                  ) : isCoreServiceCard(editingCard) ? (
-                    <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
-                      <Lock size={12} className="shrink-0" />
-                      <span>Core module: shown in every program</span>
-                    </div>
-                  ) : (
-                    <>
-                      <select
-                        value={formData.program_id}
-                        onChange={(e) => {
-                          // Keep the priority valid for the chosen program: back in its own program the card
-                          // keeps its place, in another program it goes to the end (the admin can change it).
-                          const programId = e.target.value;
-                          const isOwnProgram = programId === String(editingCard?.program_id ?? '');
-                          const ownRank = programCards.findIndex((card) => card.id === editingCard?.id) + 1;
-                          const lastRankInTarget =
-                            cardsOfProgram(services, programId, programs).filter((card) => card.id !== editingCard?.id).length + 1;
-                          setFormData((prev) => ({
-                            ...prev,
-                            program_id: programId,
-                            order_num: isOwnProgram && ownRank > 0 ? ownRank : lastRankInTarget,
-                          }));
-                        }}
-                        required
-                        className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-semibold outline-none cursor-pointer"
-                      >
-                        <option value="" disabled>
-                          Select a program...
-                        </option>
-                        {programs.map((program) => (
-                          <option key={program.id} value={String(program.id)}>
-                            {program.name}
-                            {program.year ? ` (${program.year})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="text-[10px] text-slate-500 mt-1 m-0">
-                        Change the program to move this card. Companies only see the cards of their own programs.
-                      </p>
-                    </>
                   )}
                 </div>
 
-                {/* Priority / Display Order Position */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                    <span>Display Priority (Priority Rank) *</span>
-                    <span className="text-[10px] text-blue-600 font-semibold">1 = First, 2 = Second...</span>
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="number"
-                      min={1}
-                      max={
-                        formData.program_id && formData.program_id !== selectedProgramId && !(editingCard && isCoreServiceCard(editingCard))
-                          ? cardsOfProgram(services, formData.program_id, programs).length + 1
-                          : programCards.length + (editingCard ? 0 : 1)
-                      }
-                      required
-                      value={formData.order_num}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          order_num: parseInt(e.target.value) || 1,
-                        }))
-                      }
-                      className="w-24 bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-black outline-none text-center"
-                    />
-                    <span className="text-xs font-semibold text-slate-600">
-                      {formData.order_num === 1 ? (
-                        <span className="inline-flex items-center gap-1 text-amber-600 font-bold">
-                          <Crown size={14} /> Shows #1 First on Portal
-                        </span>
+                {/* Program, priority, slug, description and zero cost: edit only (create fills them in automatically) */}
+                {editingCard && (
+                  <>
+                    {/* Program the card belongs to */}
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Program *
+                      </label>
+                      {!editingCard ? (
+                        <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
+                          <Layers size={12} className="shrink-0" />
+                          <span>{selectedProgramLabel}</span>
+                          <span className="ml-auto text-[10px] font-medium text-blue-700">Card is created under this program</span>
+                        </div>
+                      ) : isCoreServiceCard(editingCard) ? (
+                        <div className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2 text-xs text-blue-900 font-semibold flex items-center gap-1.5">
+                          <Lock size={12} className="shrink-0" />
+                          <span>Core module: shown in every program</span>
+                        </div>
                       ) : (
-                        <span>Shows at position #{formData.order_num} on Portal</span>
+                        <>
+                          <select
+                            value={formData.program_id}
+                            onChange={(e) => {
+                              // Keep the priority valid for the chosen program: back in its own program the card
+                              // keeps its place, in another program it goes to the end (the admin can change it).
+                              const programId = e.target.value;
+                              const isOwnProgram = programId === String(editingCard?.program_id ?? '');
+                              const ownRank = programCards.findIndex((card) => card.id === editingCard?.id) + 1;
+                              const lastRankInTarget =
+                                cardsOfProgram(services, programId, programs).filter((card) => card.id !== editingCard?.id).length + 1;
+                              setFormData((prev) => ({
+                                ...prev,
+                                program_id: programId,
+                                order_num: isOwnProgram && ownRank > 0 ? ownRank : lastRankInTarget,
+                              }));
+                            }}
+                            required
+                            className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-semibold outline-none cursor-pointer"
+                          >
+                            <option value="" disabled>
+                              Select a program...
+                            </option>
+                            {programs.map((program) => (
+                              <option key={program.id} value={String(program.id)}>
+                                {program.name}
+                                {program.year ? ` (${program.year})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[10px] text-slate-500 mt-1 m-0">
+                            Change the program to move this card. Companies only see the cards of their own programs.
+                          </p>
+                        </>
                       )}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-400 mt-1 m-0">
-                    Cards with lower numbers show earlier on the public Employer Services Portal (/services).
-                  </p>
-                </div>
+                    </div>
 
-                {/* Slug ID (only editable on create) */}
-                {!editingCard && (
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                      <span>Slug Identifier (System ID)</span>
-                      <span className="text-[10px] text-slate-400 font-normal">Auto-generated</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.slug}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setIsSlugEdited(val.trim() !== '');
-                        setFormData((prev) => ({ ...prev, slug: val }));
-                      }}
-                      placeholder="e.g. police-clearance"
-                      className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-mono outline-none"
-                    />
-                  </div>
+                    {/* Priority / Display Order Position */}
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
+                        <span>Display Priority (Priority Rank) *</span>
+                        <span className="text-[10px] text-blue-600 font-semibold">1 = First, 2 = Second...</span>
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="number"
+                          min={1}
+                          max={
+                            formData.program_id && formData.program_id !== selectedProgramId && !(editingCard && isCoreServiceCard(editingCard))
+                              ? cardsOfProgram(services, formData.program_id, programs).length + 1
+                              : programCards.length + (editingCard ? 0 : 1)
+                          }
+                          required
+                          value={formData.order_num}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              order_num: parseInt(e.target.value) || 1,
+                            }))
+                          }
+                          className="w-24 bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-black outline-none text-center"
+                        />
+                        <span className="text-xs font-semibold text-slate-600">
+                          {formData.order_num === 1 ? (
+                            <span className="inline-flex items-center gap-1 text-amber-600 font-bold">
+                              <Crown size={14} /> Shows #1 First on Portal
+                            </span>
+                          ) : (
+                            <span>Shows at position #{formData.order_num} on Portal</span>
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1 m-0">
+                        Cards with lower numbers show earlier on the public Employer Services Portal (/services).
+                      </p>
+                    </div>
+
+                    {/* Slug ID (only editable on create) */}
+                    {!editingCard && (
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
+                          <span>Slug Identifier (System ID)</span>
+                          <span className="text-[10px] text-slate-400 font-normal">Auto-generated</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.slug}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setIsSlugEdited(val.trim() !== '');
+                            setFormData((prev) => ({ ...prev, slug: val }));
+                          }}
+                          placeholder="e.g. police-clearance"
+                          className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-mono outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {/* Description */}
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Card Description
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formData.description}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+                        placeholder="Short description displayed on the employer services portal card."
+                        className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-medium outline-none resize-none"
+                      />
+                    </div>
+
+                    {/* Zero Cost Setting Toggle */}
+                    <div className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
+                      <div className="pr-3">
+                        <span className="block text-xs font-bold text-slate-800">
+                          Zero Cost Service
+                        </span>
+                        <span className="block text-[11px] text-slate-500 mt-0.5">
+                          Enable if this service card has zero fee. Cards with Zero Cost ON will be excluded from Customer Deposit Purpose and Cost Document tags.
+                        </span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={formData.zero_cost}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, zero_cost: e.target.checked }))}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                      </label>
+                    </div>
+                  </>
                 )}
 
-                {/* Description */}
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Card Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={formData.description}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-                    placeholder="Short description displayed on the employer services portal card."
-                    className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0b4da2] rounded-xl px-3.5 py-2 text-xs text-slate-900 font-medium outline-none resize-none"
-                  />
-                </div>
-
-                {/* Zero Cost Setting Toggle */}
-                <div className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                  <div className="pr-3">
-                    <span className="block text-xs font-bold text-slate-800">
-                      Zero Cost Service
-                    </span>
-                    <span className="block text-[11px] text-slate-500 mt-0.5">
-                      Enable if this service card has zero fee. Cards with Zero Cost ON will be excluded from Customer Deposit Purpose and Cost Document tags.
-                    </span>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={formData.zero_cost}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, zero_cost: e.target.checked }))}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
-                </div>
-
                 {/* Icon Upload & Presets */}
-                <div className="space-y-3">
+                <div className="space-y-3 pt-2">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
                     <span>Card Icon / Graphic</span>
                     <span className="text-[10px] text-blue-600 font-semibold">Upload File or Pick Preset</span>
@@ -1613,18 +1621,26 @@ export default function SuperAdminServicesPage() {
                       <span className="text-xs font-bold text-slate-900 truncate">
                         {formData.title || 'Service Card Title'}
                       </span>
-                      {formData.tag && (
+                      {editingCard && formData.tag && (
                         <span className="text-[9px] font-bold bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full uppercase">
                           {formData.tag}
                         </span>
                       )}
-                      <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
-                        Priority #{formData.order_num}
-                      </span>
+                      {editingCard && (
+                        <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                          Priority #{formData.order_num}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate m-0 mt-0.5">
-                      {formData.description || 'Description will appear here on portal card.'}
-                    </p>
+                    {editingCard ? (
+                      <p className="text-[11px] text-slate-400 truncate m-0 mt-0.5">
+                        {formData.description || 'Description will appear here on portal card.'}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 truncate m-0 mt-0.5">
+                        Will be added to {selectedProgram?.name || 'the selected program'}, at the end of its cards.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

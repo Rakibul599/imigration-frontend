@@ -245,7 +245,7 @@ export default function CustomerDocumentUploadView({
   // Selectable services for document purpose
   const selectableServices = useMemo(() => {
     return availableServices.filter(
-      (s) => s.id !== 'customer' && s.id !== 'document-download'
+      (s) => s.id !== 'customer'
     );
   }, [availableServices]);
 

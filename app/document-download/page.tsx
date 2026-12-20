@@ -53,6 +53,8 @@ import {
   getStoredServices,
   fetchServiceCards,
   documentMatchesService,
+  filterCardsForPrograms,
+  isCoreServiceCard,
 } from '@/lib/serviceStorage';
 import {
   ProgramRecord,
@@ -485,7 +487,7 @@ function DocumentDownloadContent() {
 
   // Find active service if scoped to a specific card
   const activeService = useMemo(() => {
-    if (!selectedServiceId || selectedServiceId === 'ALL' || selectedServiceId === 'document-download') {
+    if (!selectedServiceId || selectedServiceId === 'ALL') {
       return null;
     }
     const found = availableServices.find(
@@ -805,23 +807,63 @@ function DocumentDownloadContent() {
     };
   }, [activeCompany.id, activeCompany.name, isRestrictedRole, currentUser]);
 
+  /** Program ids chosen for a company when it was created (program_ids, or the older single program_id). */
+  const companyProgramIds = (company?: Company | null): string[] => {
+    if (!company) return [];
+    const ids = Array.isArray(company.program_ids) && company.program_ids.length > 0
+      ? company.program_ids
+      : company.program_id
+        ? [company.program_id]
+        : [];
+    return ids.map((id) => String(id).trim()).filter(Boolean);
+  };
+
+  /** Programs of the selected company (null = all companies, no limit). */
+  const activeCompanyProgramIds: string[] | null = useMemo(
+    () => (activeCompany.id === 'ALL' ? null : companyProgramIds(activeCompany)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeCompany.id, activeCompany.program_ids, activeCompany.program_id]
+  );
+
+  /**
+   * Does a document belong to the selected program? An uploaded file belongs to its service
+   * card's program. A file of a shared core card, or a document without a card (ePASS slip,
+   * passport scan, NID), belongs to the customer's program, or to the company's programs when
+   * the customer has none. A file whose card was deleted belongs to no program.
+   */
+  const documentInSelectedProgram = (cust: CustomerRecord, serviceId?: string | null): boolean => {
+    if (!selectedProgram || selectedProgram === 'ALL') return true;
+    const target = String(selectedProgram);
+
+    const svcId = (serviceId || '').toLowerCase().trim();
+    if (svcId) {
+      const card = availableServices.find((s) => s.id.toLowerCase() === svcId);
+      if (!card) return false;
+      if (!isCoreServiceCard(card)) return String(card.program_id ?? '') === target;
+    }
+
+    if (cust.program_id || cust.program_name) return matchesProgram(cust, selectedProgram, allPrograms);
+    const custCompany =
+      allCompanies.find((c) => c.id.toLowerCase() === String(cust.company_id || '').toLowerCase()) ||
+      (activeCompany.id !== 'ALL' ? activeCompany : null);
+    return companyProgramIds(custCompany).includes(target);
+  };
+
   // Aggregate all documents across customers (scoped to selected service card if filtered)
   const allGeneratedDocuments: RepositoryDocument[] = useMemo(() => {
     const docList: RepositoryDocument[] = [];
     const isFilteredByService = Boolean(activeService);
 
     companyCustomers.forEach((cust) => {
-      // 1. Program filter on customer
-      if (!matchesProgram(cust, selectedProgram, allPrograms)) {
-        return;
-      }
+      // 1. Program filter: documents without a card follow the customer's (or company's) program
+      const customerInProgram = documentInSelectedProgram(cust, null);
 
       const refNo = `MYP-2026-${String(cust.id).padStart(6, '0')}`;
       const workerIssueDate = cust.created_at ? cust.created_at.split('T')[0] : '2024-01-15';
       const workerExpireDate = cust.passport_expire_date || '2026-12-31';
 
       // When NOT filtered by a specific service card (i.e. viewing ALL documents in general download):
-      if (!isFilteredByService) {
+      if (!isFilteredByService && customerInProgram) {
         // 1. Official ePASS Digital Slip (Always present for every registered worker)
         if (matchesYear(cust, { issueDate: workerIssueDate, expireDate: workerExpireDate }, selectedYear)) {
           const epassStatus = computeExpiryStatus(workerExpireDate);
@@ -916,6 +958,11 @@ function DocumentDownloadContent() {
             }
           }
 
+          // Program filter: an uploaded file follows its service card's program
+          if (!documentInSelectedProgram(cust, doc.service_id)) {
+            return;
+          }
+
           // Check Year Filter
           if (!matchesYear(cust, doc, selectedYear)) {
             return;
@@ -947,7 +994,8 @@ function DocumentDownloadContent() {
     });
 
     return docList;
-  }, [companyCustomers, activeCompany.sector, activeService, selectedServiceId, selectedProgram, selectedYear, allPrograms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyCustomers, activeCompany, allCompanies, activeService, selectedServiceId, selectedProgram, selectedYear, allPrograms, availableServices]);
 
   // Unique document types for the "Select Document" filter
   const uniqueDocumentTypes = useMemo(() => {
@@ -1052,30 +1100,64 @@ function DocumentDownloadContent() {
   }, [finalAccessibleCompanies]);
 
   // Select2 Options for Service Card
+  /** Programs offered in the Program filter: the selected company's programs (all programs for "All Companies"). */
+  const scopedPrograms = useMemo(
+    () =>
+      activeCompanyProgramIds === null
+        ? allPrograms
+        : allPrograms.filter((p) => activeCompanyProgramIds.includes(String(p.id))),
+    [allPrograms, activeCompanyProgramIds]
+  );
+
+  /** Service cards offered in the Service filter: the selected program's cards, else the company's programs' cards. */
+  const scopedServices = useMemo(() => {
+    if (selectedProgram && selectedProgram !== 'ALL') return filterCardsForPrograms(availableServices, [selectedProgram]);
+    if (activeCompanyProgramIds === null) return availableServices;
+    return filterCardsForPrograms(availableServices, activeCompanyProgramIds);
+  }, [availableServices, selectedProgram, activeCompanyProgramIds]);
+
+  // A service card that is not in the chosen program/company goes back to "All Services"
+  useEffect(() => {
+    if (!selectedServiceId || selectedServiceId === 'ALL' || availableServices.length === 0) return;
+    // Wait until the company in the URL is loaded (the page starts with a placeholder company)
+    const companyLoaded = companyParam
+      ? activeCompany.id.toLowerCase() === companyParam.toLowerCase() && allCompanies.length > 0
+      : allCompanies.length > 0;
+    if (!companyLoaded) return;
+    const known = availableServices.some((s) => s.id.toLowerCase() === selectedServiceId.toLowerCase());
+    if (!known) return; // a brand-new card not cached yet: keep it
+    const inScope = scopedServices.some((s) => s.id.toLowerCase() === selectedServiceId.toLowerCase());
+    if (!inScope) {
+      setSelectedServiceId('ALL');
+      router.replace(buildUrl('ALL'));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopedServices, selectedServiceId, availableServices, activeCompany.id, allCompanies.length, companyParam]);
+
   const serviceFilterOptions: Select2Option[] = useMemo(() => {
     const opts: Select2Option[] = [
       {
         value: 'ALL',
         label: 'All Services',
         subLabel: 'All document repository categories',
-        badge: `${availableServices.filter((s) => s.id !== 'customer').length} Services`,
+        badge: `${scopedServices.filter((s) => s.id !== 'customer').length} Services`,
       },
     ];
 
-    availableServices
+    scopedServices
       .filter((s) => s.id !== 'customer')
       .filter((s) => hasServiceCardAccess(s.id, s.title, currentUser))
       .forEach((svc) => {
         opts.push({
           value: svc.id,
-          label: svc.id === 'document-download' ? 'Document Download (All)' : svc.title,
+          label: svc.title,
           subLabel: svc.tag || svc.description,
           badge: svc.tag || undefined,
         });
       });
 
     return opts;
-  }, [availableServices, currentUser]);
+  }, [scopedServices, currentUser]);
 
   // Select2 Options for Program
   const programFilterOptions: Select2Option[] = useMemo(() => {
@@ -1084,11 +1166,11 @@ function DocumentDownloadContent() {
         value: 'ALL',
         label: 'All Programs',
         subLabel: 'All government employment clearance programs',
-        badge: `${allPrograms.length} Programs`,
+        badge: `${scopedPrograms.length} Programs`,
       },
     ];
 
-    allPrograms.forEach((prog) => {
+    scopedPrograms.forEach((prog) => {
       opts.push({
         value: String(prog.id),
         label: prog.name,
@@ -1098,7 +1180,7 @@ function DocumentDownloadContent() {
     });
 
     return opts;
-  }, [allPrograms]);
+  }, [scopedPrograms]);
 
   // Select2 Options for Year
   const yearFilterOptions: Select2Option[] = useMemo(() => {
@@ -1259,7 +1341,7 @@ function DocumentDownloadContent() {
       p.set('company', targetComp);
     }
     const targetSvc = svcId !== undefined ? svcId : selectedServiceId;
-    if (targetSvc && targetSvc !== 'ALL' && targetSvc !== 'document-download') {
+    if (targetSvc && targetSvc !== 'ALL') {
       p.set('service', targetSvc);
     }
     const curProg = prog !== undefined ? prog : selectedProgram;
@@ -1732,7 +1814,7 @@ function DocumentDownloadContent() {
                 </div>
 
                 {/* Active Scoped Filters Pill Indicator */}
-                {(activeCompany.id !== 'ALL' || selectedProgram !== 'ALL' || selectedYear !== 'ALL' || (activeService && activeService.id !== 'document-download')) && (
+                {(activeCompany.id !== 'ALL' || selectedProgram !== 'ALL' || selectedYear !== 'ALL' || Boolean(activeService)) && (
                   <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap text-xs">
                     <span className="text-[11px] font-semibold text-slate-500">Active Filters:</span>
                     {activeCompany.id !== 'ALL' && (
@@ -1751,7 +1833,7 @@ function DocumentDownloadContent() {
                         </button>
                       </span>
                     )}
-                    {activeService && activeService.id !== 'document-download' && (
+                    {activeService && (
                       <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-0.5 rounded-full font-bold text-[11px]">
                         <Layers size={11} />
                         <span>Service: {activeService.title}</span>
