@@ -68,7 +68,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'MYANMAR',
     applicationDate: '08/12/2024 16:54:16 PM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '07/12/2025',
     sector: 'Manufacturing',
     feePaid: 'RM 145.00',
@@ -82,7 +82,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'BANGLADESH',
     applicationDate: '30/09/2024 21:59:56 PM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '29/09/2025',
     sector: 'Construction & Civil',
     feePaid: 'RM 145.00',
@@ -96,7 +96,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'MYANMAR',
     applicationDate: '20/09/2024 13:09:57 PM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '19/09/2025',
     sector: 'Agriculture / Plantation',
     feePaid: 'RM 145.00',
@@ -110,7 +110,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'MYANMAR',
     applicationDate: '20/09/2024 13:09:57 PM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '19/09/2025',
     sector: 'Agriculture / Plantation',
     feePaid: 'RM 145.00',
@@ -124,7 +124,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'BANGLADESH',
     applicationDate: '02/09/2024 11:22:45 AM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '01/09/2025',
     sector: 'Services & Operations',
     feePaid: 'RM 145.00',
@@ -138,7 +138,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'BANGLADESH',
     applicationDate: '02/09/2024 11:25:10 AM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '01/09/2025',
     sector: 'Engineering & Development',
     feePaid: 'RM 145.00',
@@ -152,7 +152,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'MYANMAR',
     applicationDate: '15/08/2024 09:14:30 AM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '14/08/2025',
     sector: 'Manufacturing',
     feePaid: 'RM 145.00',
@@ -166,7 +166,7 @@ const INITIAL_RECORDS: WorkerPassRecord[] = [
     nationality: 'BANGLADESH',
     applicationDate: '15/08/2024 09:18:42 AM',
     applicationStatus: 'Digital Pass Printed',
-    passType: 'e-PLKS (Student Permit)',
+    passType: 'e-PLKS (Foreign Worker Permit)',
     expiryDate: '14/08/2025',
     sector: 'Manufacturing',
     feePaid: 'RM 145.00',
@@ -365,7 +365,7 @@ function MyPassDashboard() {
                 </span>
               </div>
               <p className="text-slate-500 m-0 mt-0.5">
-                Active Employer Roster: Student Temporary Employment Pass (e-PLKS) Records
+                Active Employer Roster: Foreign Worker Temporary Employment Pass (e-PLKS) Records
               </p>
             </div>
           </div>
@@ -375,7 +375,7 @@ function MyPassDashboard() {
               <button
                 type="button"
                 onClick={() => {
-                  alert(`Generating batch receipt and ePass bundle for ${selectedIds.length} students...`);
+                  alert(`Generating batch receipt and ePass bundle for ${selectedIds.length} workers...`);
                 }}
                 className="inline-flex items-center gap-1.5 bg-[#0b4da2] hover:bg-[#083c80] text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs transition-colors border-0 cursor-pointer"
               >
@@ -419,7 +419,7 @@ function MyPassDashboard() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search student, passport..."
+                placeholder="Search worker, passport..."
                 className="w-full h-8 px-2.5 border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200"
               />
               {query && (
@@ -593,7 +593,7 @@ function MyPassDashboard() {
               {filteredRecords.length === 0 && (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400 font-medium">
-                    No student pass records found matching &quot;{query}&quot;.
+                    No foreign worker pass records found matching &quot;{query}&quot;.
                   </td>
                 </tr>
               )}
@@ -690,7 +690,7 @@ function MyPassDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-slate-400 block text-[10.5px]">Student Name</span>
+                  <span className="text-slate-400 block text-[10.5px]">Worker Name</span>
                   <strong className="text-slate-900 text-[13px]">{viewingRecord.name}</strong>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -799,7 +799,7 @@ function MyPassDashboard() {
                   <span className="truncate max-w-[180px] font-bold">{activeCompany.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Student:</span>
+                  <span className="text-slate-500">Worker:</span>
                   <span className="font-bold">{receiptRecord.name}</span>
                 </div>
                 <div className="flex justify-between">
@@ -887,7 +887,7 @@ function MyPassDashboard() {
                 {/* Worker Identity Details */}
                 <div className="flex-1 space-y-1.5 text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">NAME OF STUDENT</span>
+                    <span className="text-[10px] text-slate-400 font-bold block">NAME OF WORKER</span>
                     <strong className="text-sm font-extrabold text-slate-900">{epassRecord.name}</strong>
                   </div>
                   <div className="grid grid-cols-2 gap-2">

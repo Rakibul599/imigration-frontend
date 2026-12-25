@@ -4,7 +4,7 @@ import { companies as defaultCompanies, Company } from './companies';
 
 const STORAGE_KEY = 'agency_companies_data';
 const STORAGE_EVENT = 'agency_companies_updated';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
 /**
  * Fetch companies directly from the Laravel backend database,

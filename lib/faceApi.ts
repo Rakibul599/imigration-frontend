@@ -1,7 +1,7 @@
 // API client for Python Flask Face Matching & Attendance Service
 
 export const FACE_API_BASE =
-  process.env.NEXT_PUBLIC_FACE_API_URL || 'http://localhost:5002';
+  process.env.NEXT_PUBLIC_FACE_API_URL || 'http://localhost:5001';
 
 export interface PoseDefinition {
   id: string;
@@ -49,7 +49,7 @@ export interface FaceProfileItem {
 }
 
 export const LARAVEL_API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/student';
+  process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
 
 export interface AttendanceRecord {
   id: number;

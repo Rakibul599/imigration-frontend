@@ -111,11 +111,11 @@ export default function EmployeeLayout({
 
       // Check role
       if (user.role === 'SUPER_ADMIN') {
-        router.replace('/studentadmin');
+        router.replace('/superadmin');
         return;
       }
       if (user.role === 'MasterAdmin') {
-        router.replace('/studentadmin');
+        router.replace('/masteradmin');
         return;
       }
 
@@ -159,7 +159,7 @@ export default function EmployeeLayout({
 
   // Fetch scoped customer count
   useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
     fetch(`${apiBase}/customers`)
       .then((r) => r.json())
       .then((data) => {
@@ -206,17 +206,17 @@ export default function EmployeeLayout({
     const sections: Array<{ title: string; items: EmployeeNavItem[] }> = [];
 
     const customerItems: EmployeeNavItem[] = [
-      { name: 'Add Student', href: '/employee/students/create', icon: UserPlus, section: 'add_customer' as const },
+      { name: 'Add Foreign Customer', href: '/employee/customers/create', icon: UserPlus, section: 'add_customer' as const },
       { name: 'Add Program', href: '/employee/programs', icon: Layers, section: 'programs' as const },
       { name: 'Add Sector', href: '/employee/companies/sectors', icon: Briefcase, section: 'sectors' as const },
-      { name: 'Student Deposit', href: '/employee/students/deposit-amount', icon: DollarSign, section: 'deposit' as const },
-      { name: 'Student Cost Amount', href: '/employee/students/company-cost', icon: Receipt, section: 'cost' as const },
-      { name: 'Student Refund Amount', href: '/employee/students/refund-amount', icon: RotateCcw, section: 'refund' as const },
-      { name: 'Upload Document', href: '/employee/students/documents', icon: Upload, section: 'documents' as const },
+      { name: 'Customer Deposit', href: '/employee/customers/deposit-amount', icon: DollarSign, section: 'deposit' as const },
+      { name: 'Customer Cost Amount', href: '/employee/customers/company-cost', icon: Receipt, section: 'cost' as const },
+      { name: 'Customer Refund Amount', href: '/employee/customers/refund-amount', icon: RotateCcw, section: 'refund' as const },
+      { name: 'Upload Document', href: '/employee/customers/documents', icon: Upload, section: 'documents' as const },
     ].filter((item) => canView(item.section));
 
     if (customerItems.length > 0) {
-      sections.push({ title: 'Students', items: customerItems });
+      sections.push({ title: 'Foreign Customers', items: customerItems });
     }
 
     if (canView('agreement')) {
@@ -298,7 +298,7 @@ export default function EmployeeLayout({
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans overflow-x-clip">
       {/* Top Strip matching official frontend */}
       <div className="top-strip z-50 sticky top-0 h-9">
-        <span>Employee Operational Portal • Students &amp; Employer Desk</span>
+        <span>Employee Operational Portal • Foreign Workers &amp; Employer Desk</span>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline">Clearance: {currentUser?.employee_code || 'EMP'}</span>
           <LanguageSwitcher variant="strip" />

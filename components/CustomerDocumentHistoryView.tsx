@@ -60,7 +60,7 @@ export default function CustomerDocumentHistoryView({ portalType, uploadPageRout
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
-        <p className="text-xs text-slate-500 mt-2 mb-0">You do not have permission to view student documents.</p>
+        <p className="text-xs text-slate-500 mt-2 mb-0">You do not have permission to view customer documents.</p>
       </div>
     );
   }
@@ -74,12 +74,12 @@ export default function CustomerDocumentHistoryView({ portalType, uploadPageRout
           </div>
           <div className="min-w-0">
             <h1 className="text-xl font-black text-slate-900 m-0">
-              {focusedCustomer ? `${focusedCustomer.full_name} - Document History` : 'Student Document History'}
+              {focusedCustomer ? `${focusedCustomer.full_name} - Document History` : 'Customer Document History'}
             </h1>
             <p className="text-xs text-slate-500 m-0 mt-0.5">
               {focusedCustomer
-                ? `Passport: ${focusedCustomer.passport_no || 'N/A'} | Every document uploaded for this student. Filter, download and export.`
-                : 'Every uploaded student document. Filter, download and export.'}
+                ? `Passport: ${focusedCustomer.passport_no || 'N/A'} | Every document uploaded for this customer. Filter, download and export.`
+                : 'Every uploaded customer document. Filter, download and export.'}
             </p>
           </div>
         </div>
@@ -101,7 +101,7 @@ export default function CustomerDocumentHistoryView({ portalType, uploadPageRout
         pageSize={10}
         showExport
         singleCustomer={Boolean(customerId)}
-        emptyText={customerId ? 'No documents uploaded for this student yet.' : 'No student documents uploaded yet.'}
+        emptyText={customerId ? 'No documents uploaded for this customer yet.' : 'No customer documents uploaded yet.'}
       />
     </div>
   );

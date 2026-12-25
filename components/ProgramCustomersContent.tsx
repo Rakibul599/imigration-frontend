@@ -51,7 +51,7 @@ export function ProgramCustomersContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const rootPath = pathname.startsWith('/studentadmin') ? '/studentadmin' : pathname.startsWith('/studentadmin') ? '/studentadmin' : pathname.startsWith('/employee') ? '/employee' : '';
+  const rootPath = pathname.startsWith('/masteradmin') ? '/masteradmin' : pathname.startsWith('/superadmin') ? '/superadmin' : pathname.startsWith('/employee') ? '/employee' : '';
   const initialProgramId = searchParams.get('program_id') || 'all';
   const initialStatus = searchParams.get('status') || 'all';
 
@@ -91,7 +91,7 @@ export function ProgramCustomersContent({
       setPrograms(progList);
 
       let finalCusts = custListRaw || [];
-      if (rootPath === '/studentadmin' || rootPath === '/employee') {
+      if (rootPath === '/masteradmin' || rootPath === '/employee') {
         const user = rootPath === '/employee' ? getCurrentUser() : getMasterAdminUser();
         const scope = Array.isArray(user?.assigned_companies) ? user!.assigned_companies : [];
         if (scope.length > 0 && !scope.includes('*')) {
@@ -103,7 +103,7 @@ export function ProgramCustomersContent({
       setCustomers(finalCusts);
     } catch (err) {
       console.error('Failed to load data:', err);
-      showToast('error', 'Failed to load program students');
+      showToast('error', 'Failed to load program customers');
     } finally {
       setLoading(false);
     }
@@ -192,10 +192,10 @@ export function ProgramCustomersContent({
         showToast('success', `Program for ${reassignWorker.full_name} updated successfully.`);
         setReassignWorker(null);
       } else {
-        showToast('error', 'Failed to update student program.');
+        showToast('error', 'Failed to update worker program.');
       }
     } catch (err: any) {
-      showToast('error', err.message || 'Error updating student program.');
+      showToast('error', err.message || 'Error updating worker program.');
     } finally {
       setIsUpdatingProgram(false);
     }
@@ -282,7 +282,7 @@ export function ProgramCustomersContent({
               </Link>
               <div className="group inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all border bg-gradient-to-r from-[#072a6b] via-[#093a8e] to-[#0c4da2] text-white border-transparent shadow-sm shadow-blue-900/15">
                 <Users size={16} className="shrink-0 text-white" />
-                <span className="whitespace-nowrap">Program Student</span>
+                <span className="whitespace-nowrap">Program Customer</span>
                 {metrics.totalWorkers > 0 && (
                   <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/20">
                     {metrics.totalWorkers}
@@ -293,7 +293,7 @@ export function ProgramCustomersContent({
 
             <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-200 shrink-0">
               <span className="text-[11px] text-slate-400 font-medium bg-slate-50 px-2.5 py-1 rounded-lg border border-dashed border-slate-200">
-                Student Schemes
+                Foreign Worker Schemes
               </span>
             </div>
           </div>
@@ -309,13 +309,13 @@ export function ProgramCustomersContent({
               Program Management
             </Link>
             <span>/</span>
-            <span>Program Students</span>
+            <span>Program Customers</span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            Program Students Directory
+            Program Customers Directory
           </h1>
           <p className="text-slate-500 text-sm mt-0.5 max-w-2xl leading-relaxed">
-            Filter, monitor, and manage student enrollments and deployment assignments by program.
+            Filter, monitor, and manage foreign worker enrollments and deployment assignments by program.
           </p>
         </div>
 
@@ -329,11 +329,11 @@ export function ProgramCustomersContent({
           </Link>
 
           <Link
-            href={`${rootPath}/students/create`}
+            href={`${rootPath}/customers/create`}
             className="inline-flex items-center justify-center gap-2 h-10 px-4 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-sm whitespace-nowrap"
           >
             <Plus size={15} className="shrink-0" />
-            <span>Add Student</span>
+            <span>Add Foreign Worker</span>
           </Link>
         </div>
       </div>
@@ -349,7 +349,7 @@ export function ProgramCustomersContent({
               Active Filter By Program
             </span>
             <h2 className="text-xl font-bold tracking-tight">
-              {currentProgram ? currentProgram.name : 'All Programs & General Scheme Students'}
+              {currentProgram ? currentProgram.name : 'All Programs & General Scheme Workers'}
             </h2>
             {currentProgram?.category && (
               <div className="flex items-center gap-3 pt-1 flex-wrap text-xs">
@@ -371,9 +371,9 @@ export function ProgramCustomersContent({
                 const val = e.target.value;
                 setSelectedProgramId(val);
                 if (val === 'all') {
-                  router.push(`${rootPath}/programs/students`);
+                  router.push(`${rootPath}/programs/customers`);
                 } else {
-                  router.push(`${rootPath}/programs/students?program_id=${val}`);
+                  router.push(`${rootPath}/programs/customers?program_id=${val}`);
                 }
               }}
               className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-white rounded-lg focus:outline-none shadow-sm cursor-pointer"
@@ -388,7 +388,7 @@ export function ProgramCustomersContent({
 
             {currentProgram && (
               <div className="mt-3 flex items-center justify-between text-[11px] text-indigo-200">
-                <span>{filteredCustomers.length} students enrolled</span>
+                <span>{filteredCustomers.length} workers enrolled</span>
                 <Link
                   href={`${rootPath}/programs/edit?id=${currentProgram.id}`}
                   className="inline-flex items-center gap-1 font-semibold text-white hover:underline"
@@ -407,7 +407,7 @@ export function ProgramCustomersContent({
         <div className="admin-stat-card bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Enrolled Students
+              Enrolled Workers
             </span>
             <div className="text-2xl font-black text-slate-900 mt-1">
               {metrics.totalWorkers}
@@ -422,7 +422,7 @@ export function ProgramCustomersContent({
         <div className="admin-stat-card bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Active Students
+              Active Workers
             </span>
             <div className="text-2xl font-black text-emerald-600 mt-1">
               {metrics.activeWorkers}
@@ -442,7 +442,7 @@ export function ProgramCustomersContent({
             <div className="text-2xl font-black text-slate-900 mt-1">
               {metrics.uniqueCompanies}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">Companies taking students</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Companies taking workers</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
             <Building2 size={20} />
@@ -472,7 +472,7 @@ export function ProgramCustomersContent({
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by student name, passport, NID, phone, or agent..."
+            placeholder="Search by worker name, passport, NID, phone, or agent..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-9 py-2 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-400"
@@ -520,27 +520,27 @@ export function ProgramCustomersContent({
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw size={28} className="animate-spin text-indigo-600 mx-auto mb-3" />
-            <p className="text-sm font-semibold text-slate-700">Loading program students...</p>
-            <p className="text-xs text-slate-400 mt-1">Fetching student enrollment records</p>
+            <p className="text-sm font-semibold text-slate-700">Loading program customers...</p>
+            <p className="text-xs text-slate-400 mt-1">Fetching foreign worker enrollment records</p>
           </div>
         ) : filteredCustomers.length === 0 ? (
           <div className="p-16 text-center max-w-md mx-auto">
             <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-indigo-100">
               <Users size={26} />
             </div>
-            <h3 className="text-base font-bold text-slate-800">No Students Found</h3>
+            <h3 className="text-base font-bold text-slate-800">No Customers Found</h3>
             <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
               {selectedProgramId !== 'all'
-                ? `No students are currently enrolled in "${currentProgram?.name || 'this program'}". You can assign existing students or create a new student under this program.`
-                : 'No students match your search or filter criteria.'}
+                ? `No foreign workers are currently enrolled in "${currentProgram?.name || 'this program'}". You can assign existing workers or create a new worker under this program.`
+                : 'No foreign workers match your search or filter criteria.'}
             </p>
             <div className="mt-5 flex items-center justify-center gap-3">
               <Link
-                href={`${rootPath}/students/create`}
+                href={`${rootPath}/customers/create`}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-sm"
               >
                 <Plus size={14} />
-                Create Student
+                Create Customer
               </Link>
             </div>
           </div>
@@ -549,7 +549,7 @@ export function ProgramCustomersContent({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  <th className="py-3.5 px-4">Student Name</th>
+                  <th className="py-3.5 px-4">Worker Name</th>
                   <th className="py-3.5 px-4">Program</th>
                   <th className="py-3.5 px-4">Company</th>
                   <th className="py-3.5 px-4">Agent</th>
@@ -566,7 +566,7 @@ export function ProgramCustomersContent({
                     <td className="py-4 px-4 align-middle">
                       <div className="flex items-center gap-3">
                         <Link
-                          href={`${rootPath}/students/statement?id=${cust.id}`}
+                          href={`${rootPath}/customers/statement?id=${cust.id}`}
                           className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 group-hover:ring-2 group-hover:ring-indigo-500 transition-all cursor-pointer"
                           title="View Financial Statement & Wallet"
                         >
@@ -582,7 +582,7 @@ export function ProgramCustomersContent({
                         </Link>
                         <div>
                           <Link
-                            href={`${rootPath}/students/statement?id=${cust.id}`}
+                            href={`${rootPath}/customers/statement?id=${cust.id}`}
                             className="font-bold text-slate-900 hover:text-indigo-600 hover:underline transition-colors block cursor-pointer"
                             title="View Financial Statement & Wallet"
                           >
@@ -656,16 +656,16 @@ export function ProgramCustomersContent({
                         </button>
 
                         <Link
-                          href={`${rootPath}/students/edit?id=${cust.id}&view=true`}
-                          title="View Student Details"
+                          href={`${rootPath}/customers/edit?id=${cust.id}&view=true`}
+                          title="View Worker Details"
                           className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                         >
                           <Eye size={15} />
                         </Link>
 
                         <Link
-                          href={`${rootPath}/students/edit?id=${cust.id}`}
-                          title="Edit Student"
+                          href={`${rootPath}/customers/edit?id=${cust.id}`}
+                          title="Edit Customer"
                           className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         >
                           <Edit2 size={15} />
@@ -702,7 +702,7 @@ export function ProgramCustomersContent({
             <div className="py-4 space-y-4">
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Target Student
+                  Target Worker
                 </span>
                 <div className="text-sm font-bold text-slate-900 mt-0.5">
                   {reassignWorker.full_name}

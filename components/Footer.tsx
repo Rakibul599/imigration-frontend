@@ -10,10 +10,10 @@ export default function Footer() {
         <div className="footer-brand">
           <div className="flex flex-col gap-1 mb-2">
             <strong className="text-white text-sm font-bold">
-              Student Visa Portal
+              Official Digital Portal
             </strong>
             <small className="text-[#90a6c7] text-[10px]">
-              Student Visa Management
+              Foreign Workers Management &amp; Employer Gateway
             </small>
           </div>
           <p className="text-[#9fb2cf] text-xs leading-relaxed max-w-[280px]">
@@ -26,7 +26,7 @@ export default function Footer() {
             <h3>Employers</h3>
             <Link href="/companies">All Companies</Link>
             <Link href="/services">Services</Link>
-            <Link href="/studentadmin/login">Sign In Portal</Link>
+            <Link href="/login">Sign In Portal</Link>
           </div>
           <div>
             <h3>Need help?</h3>
@@ -52,7 +52,7 @@ export default function Footer() {
       </div>
 
       <div className="container footer-bottom">
-        <span>© 2026 Student Visa Portal. All rights reserved.</span>
+        <span>© 2026 Official Digital Portal. All rights reserved.</span>
         <span>Built for a safer, simpler digital experience.</span>
       </div>
     </footer>

@@ -113,36 +113,36 @@ export interface CustomerDashboardCardItem extends PageStatCardConfig {
 }
 
 const DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS: PageStatCardConfig[] = [
-  { id: 'total_customers', title: 'Total Student', subtitle: '', icon: 'Users', order_num: 1, metric_type: 'total_customers' },
-  { id: 'active_customers', title: 'Total Active Student', subtitle: '', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
-  { id: 'inactive_customers', title: 'Total Inactive Student', subtitle: '', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
-  { id: 'healthy_customers', title: 'Total Healthy Student', subtitle: '', icon: 'HeartPulse', order_num: 4, metric_type: 'healthy_customers' },
-  { id: 'unhealthy_customers', title: 'Total Unhealthy Student', subtitle: '', icon: 'HeartCrack', order_num: 5, metric_type: 'unhealthy_customers' },
-  { id: 'runaway_customers', title: 'Total Runaway Student', subtitle: '', icon: 'UserMinus', order_num: 6, metric_type: 'runaway_customers' },
-  { id: 'blacklist_customers', title: 'Total Black List Student', subtitle: '', icon: 'ShieldAlert', order_num: 7, metric_type: 'blacklist_customers' },
-  { id: 'future_customers', title: 'Total Future Student', subtitle: '', icon: 'Sparkles', order_num: 8, metric_type: 'future_customers' },
-  { id: 'target_amount', title: 'Total Student Target Amount', subtitle: '', icon: 'Target', order_num: 9, metric_type: 'target_wallet' },
-  { id: 'deposit_amount', title: 'Total Student Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 10, metric_type: 'deposit_wallet' },
-  { id: 'refund_amount', title: 'Total Student Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 11, metric_type: 'refund_wallet' },
-  { id: 'pending_amount', title: 'Total Student Target Due Amount', subtitle: '', icon: 'Clock', order_num: 12, metric_type: 'pending_wallet' },
-  { id: 'cost_amount', title: 'Total Student Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 13, metric_type: 'cost_wallet' },
+  { id: 'total_customers', title: 'Total Customer', subtitle: '', icon: 'Users', order_num: 1, metric_type: 'total_customers' },
+  { id: 'active_customers', title: 'Total Active Customer', subtitle: '', icon: 'UserCheck', order_num: 2, metric_type: 'active_customers' },
+  { id: 'inactive_customers', title: 'Total Inactive Customer', subtitle: '', icon: 'UserX', order_num: 3, metric_type: 'inactive_customers' },
+  { id: 'healthy_customers', title: 'Total Healthy Customer', subtitle: '', icon: 'HeartPulse', order_num: 4, metric_type: 'healthy_customers' },
+  { id: 'unhealthy_customers', title: 'Total Unhealthy Customer', subtitle: '', icon: 'HeartCrack', order_num: 5, metric_type: 'unhealthy_customers' },
+  { id: 'runaway_customers', title: 'Total Runaway Customer', subtitle: '', icon: 'UserMinus', order_num: 6, metric_type: 'runaway_customers' },
+  { id: 'blacklist_customers', title: 'Total Black List Customer', subtitle: '', icon: 'ShieldAlert', order_num: 7, metric_type: 'blacklist_customers' },
+  { id: 'future_customers', title: 'Total Future Customer', subtitle: '', icon: 'Sparkles', order_num: 8, metric_type: 'future_customers' },
+  { id: 'target_amount', title: 'Total Customer Target Amount', subtitle: '', icon: 'Target', order_num: 9, metric_type: 'target_wallet' },
+  { id: 'deposit_amount', title: 'Total Customer Deposit Amount', subtitle: '', icon: 'DollarSign', order_num: 10, metric_type: 'deposit_wallet' },
+  { id: 'refund_amount', title: 'Total Customer Refund Amount', subtitle: '', icon: 'RotateCcw', order_num: 11, metric_type: 'refund_wallet' },
+  { id: 'pending_amount', title: 'Total Customer Target Due Amount', subtitle: '', icon: 'Clock', order_num: 12, metric_type: 'pending_wallet' },
+  { id: 'cost_amount', title: 'Total Customer Cost Amount', subtitle: '', icon: 'FileSpreadsheet', order_num: 13, metric_type: 'cost_wallet' },
   { id: 'total_profit', title: 'Total Profit Amount', subtitle: '', icon: 'TrendingUp', order_num: 14, metric_type: 'profit_wallet' },
 ];
 
 const CUSTOMER_CARD_METRIC_OPTIONS = [
-  { id: 'total_customers', label: 'Total Student (Live Count)' },
-  { id: 'active_customers', label: 'Total Active Student (Live Count)' },
-  { id: 'inactive_customers', label: 'Total Inactive Student (Live Count)' },
-  { id: 'healthy_customers', label: 'Total Healthy Student (Live Count)' },
-  { id: 'unhealthy_customers', label: 'Total Unhealthy Student (Live Count)' },
-  { id: 'runaway_customers', label: 'Total Runaway Student (Live Count)' },
-  { id: 'blacklist_customers', label: 'Total Black List Student (Live Count)' },
-  { id: 'future_customers', label: 'Total Future Student (Live Count)' },
-  { id: 'target_wallet', label: 'Total Student Target Amount (RM Value)' },
-  { id: 'deposit_wallet', label: 'Total Student Deposit Amount (RM Value)' },
-  { id: 'pending_wallet', label: 'Total Student Target Due Amount (RM Value)' },
-  { id: 'cost_wallet', label: 'Total Student Cost Amount (RM Value)' },
-  { id: 'refund_wallet', label: 'Total Student Refund Amount (RM Value)' },
+  { id: 'total_customers', label: 'Total Customer (Live Count)' },
+  { id: 'active_customers', label: 'Total Active Customer (Live Count)' },
+  { id: 'inactive_customers', label: 'Total Inactive Customer (Live Count)' },
+  { id: 'healthy_customers', label: 'Total Healthy Customer (Live Count)' },
+  { id: 'unhealthy_customers', label: 'Total Unhealthy Customer (Live Count)' },
+  { id: 'runaway_customers', label: 'Total Runaway Customer (Live Count)' },
+  { id: 'blacklist_customers', label: 'Total Black List Customer (Live Count)' },
+  { id: 'future_customers', label: 'Total Future Customer (Live Count)' },
+  { id: 'target_wallet', label: 'Total Customer Target Amount (RM Value)' },
+  { id: 'deposit_wallet', label: 'Total Customer Deposit Amount (RM Value)' },
+  { id: 'pending_wallet', label: 'Total Customer Target Due Amount (RM Value)' },
+  { id: 'cost_wallet', label: 'Total Customer Cost Amount (RM Value)' },
+  { id: 'refund_wallet', label: 'Total Customer Refund Amount (RM Value)' },
   { id: 'profit_wallet', label: 'Total Profit Amount (RM Value)' },
   { id: 'custom', label: 'Custom Value / Fixed Number' },
 ];
@@ -167,7 +167,7 @@ interface CustomerDashboardContentProps {
 
 export default function CustomerDashboardContent({
   portalType = 'superadmin',
-  baseRoute = '/students',
+  baseRoute = '/customers',
 }: CustomerDashboardContentProps) {
   const cardDesign = useDashboardCardDesign();
   const isGlass = cardDesign === 'glassmorphism';
@@ -236,11 +236,11 @@ export default function CustomerDashboardContent({
     }
     const storedRaw = getStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
     // The pending card was renamed: a browser that still has the old default name gets the new one
-    const renamedPending = storedRaw.some((c) => c.id === 'pending_amount' && c.title === 'Total Student Pending Amount');
+    const renamedPending = storedRaw.some((c) => c.id === 'pending_amount' && c.title === 'Total Customer Pending Amount');
     const stored = renamedPending
       ? storedRaw.map((c) =>
-          c.id === 'pending_amount' && c.title === 'Total Student Pending Amount'
-            ? { ...c, title: 'Total Student Target Due Amount' }
+          c.id === 'pending_amount' && c.title === 'Total Customer Pending Amount'
+            ? { ...c, title: 'Total Customer Target Due Amount' }
             : c
         )
       : storedRaw;
@@ -275,7 +275,7 @@ export default function CustomerDashboardContent({
   const handleResetCards = () => {
     const reset = resetStoredPageCards('customer_dashboard', DEFAULT_CUSTOMER_DASHBOARD_STAT_CARDS);
     setCards(reset);
-    showToast('info', 'Student dashboard cards reset to default.');
+    showToast('info', 'Customer dashboard cards reset to default.');
   };
 
   const loadData = async () => {
@@ -324,7 +324,7 @@ export default function CustomerDashboardContent({
         setRefundRecords((refunds || []).filter((r) => validIds.has(String(r.customer_id))));
       }
     } catch (err) {
-      console.error('Failed to load student dashboard data:', err);
+      console.error('Failed to load customer dashboard data:', err);
     } finally {
       setLoading(false);
     }
@@ -399,7 +399,7 @@ export default function CustomerDashboardContent({
   const handleSubmitRefund = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRefundCustomer) {
-      showToast('error', 'Please select a student to refund.');
+      showToast('error', 'Please select a customer to refund.');
       return;
     }
     const amt = Number(refundAmount);
@@ -432,7 +432,7 @@ export default function CustomerDashboardContent({
         bank_account_no: refundBankAccountNo || undefined,
         receipt_no: refundReceiptNo || `REF-${Date.now().toString().slice(-6)}`,
         purpose: finalPurpose,
-        refunded_by: 'Student Admin',
+        refunded_by: 'Super Admin',
         receipt_url: refundSlipUrl || undefined,
         receipt_filename: refundSlipFilename || undefined,
         status: 'Completed',
@@ -470,7 +470,7 @@ export default function CustomerDashboardContent({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Student Refund Voucher - ${voucher.receipt_no}</title>
+          <title>Customer Refund Voucher - ${voucher.receipt_no}</title>
           <style>
             @page { size: A4; margin: 20mm; }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; }
@@ -497,8 +497,8 @@ export default function CustomerDashboardContent({
         <body>
           <div class="header">
             <div>
-              <h1 class="title">Official Student Refund Voucher</h1>
-              <div class="subtitle">Agency Treasury & Student Financial Management</div>
+              <h1 class="title">Official Customer Refund Voucher</h1>
+              <div class="subtitle">Agency Treasury & Foreign Worker Financial Management</div>
             </div>
             <div style="text-align: right;">
               <span class="badge">Refund Processed</span>
@@ -514,10 +514,10 @@ export default function CustomerDashboardContent({
 
           <div class="grid">
             <div class="card">
-              <div class="card-label">Beneficiary / Student Information</div>
+              <div class="card-label">Beneficiary / Customer Information</div>
               <div class="card-val">${voucher.customer_name}</div>
               <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Passport: <strong>${voucher.passport_no || '—'}</strong> • NID: <strong>${voucher.nid_no || '—'}</strong></div>
-              <div style="font-size: 12px; color: #64748b;">Company: <strong>${voucher.company_name || 'Individual Student'}</strong></div>
+              <div style="font-size: 12px; color: #64748b;">Company: <strong>${voucher.company_name || 'Individual Worker'}</strong></div>
             </div>
             <div class="card">
               <div class="card-label">Payment & Banking Details</div>
@@ -540,7 +540,7 @@ export default function CustomerDashboardContent({
               <tr>
                 <td><strong>${voucher.purpose}</strong>${voucher.remarks ? `<div style="font-size: 11px; color: #64748b; margin-top: 3px;">Note: ${voucher.remarks}</div>` : ''}</td>
                 <td>${voucher.payment_method}</td>
-                <td>${voucher.refunded_by || 'Student Admin'}</td>
+                <td>${voucher.refunded_by || 'Super Admin'}</td>
                 <td style="text-align: right; font-weight: 700; font-family: monospace;">RM ${(Number(voucher.refund_amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
               </tr>
             </tbody>
@@ -560,7 +560,7 @@ export default function CustomerDashboardContent({
             </div>
             <div>
               <div style="height: 50px;"></div>
-              <div class="sig-line">Beneficiary / Student Acknowledgement</div>
+              <div class="sig-line">Beneficiary / Customer Acknowledgement</div>
             </div>
           </div>
         </body>
@@ -673,10 +673,10 @@ export default function CustomerDashboardContent({
 
   const customerRefundSelectOptions: Select2Option[] = useMemo(() => {
     return [
-      { value: '', label: 'Select Student to Refund...', subLabel: 'Search by student name, passport, or company' },
+      { value: '', label: 'Select Customer to Refund...', subLabel: 'Search by worker name, passport, or company' },
       ...customers.map((c) => {
         const cComp = companies.find((comp) => comp.id.toLowerCase() === c.company_id?.toLowerCase());
-        const compLabel = cComp?.name || c.other_company_name || 'Individual Student';
+        const compLabel = cComp?.name || c.other_company_name || 'Individual Worker';
         return {
           value: String(c.id),
           label: c.full_name,
@@ -713,7 +713,7 @@ export default function CustomerDashboardContent({
       case 'total_customers': {
         return {
           value: list.length.toLocaleString(),
-          sub: 'Across selected employer entities • View Student List →',
+          sub: 'Across selected employer entities • View Customer List →',
           isLink: true,
           link: buildAllCustomersLink(),
           theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', valColor: 'text-slate-900' },
@@ -724,7 +724,7 @@ export default function CustomerDashboardContent({
         const c = list.filter((w) => w.status === 'active').length;
         return {
           value: c.toLocaleString(),
-          sub: 'Authorized student permits • View Active →',
+          sub: 'Authorized worker permits • View Active →',
           isLink: true,
           link: `${baseRoute}/active`,
           theme: { bg: 'bg-emerald-50', text: 'text-emerald-700', valColor: 'text-emerald-600' },
@@ -735,7 +735,7 @@ export default function CustomerDashboardContent({
         const c = list.filter((w) => w.status === 'inactive').length;
         return {
           value: c.toLocaleString(),
-          sub: 'Suspended student accounts • View Inactive →',
+          sub: 'Suspended worker accounts • View Inactive →',
           isLink: true,
           link: `${baseRoute}/inactive`,
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', valColor: 'text-rose-600' },
@@ -745,7 +745,7 @@ export default function CustomerDashboardContent({
         const c = list.filter((w) => !isUnhealthyCustomer(w)).length;
         return {
           value: c.toLocaleString(),
-          sub: 'Medically fit students • View Healthy →',
+          sub: 'Medically fit workers • View Healthy →',
           isLink: true,
           link: buildAllCustomersLink({ medical: 'Healthy' }),
           theme: { bg: 'bg-teal-50', text: 'text-teal-700', valColor: 'text-teal-600' },
@@ -755,7 +755,7 @@ export default function CustomerDashboardContent({
         const c = list.filter((w) => isUnhealthyCustomer(w)).length;
         return {
           value: c.toLocaleString(),
-          sub: 'Medically unfit students • View Unhealthy →',
+          sub: 'Medically unfit workers • View Unhealthy →',
           isLink: true,
           link: buildAllCustomersLink({ medical: 'Unhealthy' }),
           theme: { bg: 'bg-amber-50', text: 'text-amber-700', valColor: 'text-amber-600' },
@@ -1059,7 +1059,7 @@ export default function CustomerDashboardContent({
         <ShieldAlert size={48} className="mx-auto text-amber-500 mb-3" />
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
         <p className="text-xs text-slate-500 mt-2 mb-0">
-          You do not have permission to access the Student Dashboard. Please contact your Super Administrator or Student Administrator to grant access.
+          You do not have permission to access the Foreign Customer Dashboard. Please contact your Super Administrator or Master Administrator to grant access.
         </p>
       </div>
     );
@@ -1095,7 +1095,7 @@ export default function CustomerDashboardContent({
           <div>
             <div className="flex items-center gap-2 mb-1">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight m-0">
-                Student Registry
+                Super Admin — Customers Registry
               </h1>
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full transition-colors ${
@@ -1106,7 +1106,7 @@ export default function CustomerDashboardContent({
               </span>
             </div>
             <p className="text-xs text-slate-500 m-0">
-              Create, edit, and manage registered students and biometric records.
+              Create, edit, and manage registered foreign workers and biometric records.
             </p>
           </div>
 
@@ -1116,7 +1116,7 @@ export default function CustomerDashboardContent({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer border-0 no-underline whitespace-nowrap"
             >
               <Wallet size={14} />
-              <span>Student Panel</span>
+              <span>Worker Panel</span>
             </Link>
 
             <Link
@@ -1124,13 +1124,13 @@ export default function CustomerDashboardContent({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#22a34a] hover:bg-[#1b843c] text-white shadow-xs transition-colors cursor-pointer border-0 no-underline"
             >
               <Plus size={14} />
-              <span>Add Student</span>
+              <span>Add Customer</span>
             </Link>
 
             <button
               type="button"
               onClick={loadData}
-              title="Reset student defaults"
+              title="Reset customer defaults"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition-colors cursor-pointer"
             >
               <RotateCcw size={14} />
@@ -1229,7 +1229,7 @@ export default function CustomerDashboardContent({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2.5">
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
-              Overview &amp; Student Treasury Cards
+              Overview &amp; Worker Treasury Cards
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0b4da2] border border-blue-200 text-[10px] font-bold font-mono">
               {activeStatCards.length} Cards
@@ -1269,11 +1269,11 @@ export default function CustomerDashboardContent({
               {/* Worker / Customer Panel Link Button */}
               <Link
                 href={`${baseRoute}/panel`}
-                title="Go to Student Financial Panel"
+                title="Go to Worker / Customer Financial Panel"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0b4da2] hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all cursor-pointer border-0 no-underline whitespace-nowrap"
               >
                 <Wallet size={14} />
-                <span>Student Panel</span>
+                <span>Worker / Customer Panel</span>
               </Link>
             </div>
           )}
@@ -1394,7 +1394,7 @@ export default function CustomerDashboardContent({
         cards={cards}
         onSave={handleSaveCards}
         onReset={handleResetCards}
-        pageTitle="Student Dashboard Cards"
+        pageTitle="Customer Dashboard Cards"
         availableMetrics={CUSTOMER_CARD_METRIC_OPTIONS}
         initialShowAdd={initialShowAdd}
         allowAdd={true}
@@ -1413,7 +1413,7 @@ export default function CustomerDashboardContent({
                   <RotateCcw size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white m-0">Issue Student Refund</h3>
+                  <h3 className="text-base font-bold text-white m-0">Issue Customer Refund</h3>
                   <p className="text-xs text-blue-100 m-0">
                     Process official deposit refund &amp; generate refundable voucher
                   </p>
@@ -1433,13 +1433,13 @@ export default function CustomerDashboardContent({
               {/* Customer Select2 Selector */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                  Select Student <span className="text-rose-500">*</span>
+                  Select Foreign Worker / Customer <span className="text-rose-500">*</span>
                 </label>
                 <Select2Search
                   options={customerRefundSelectOptions}
                   value={selectedRefundCustomerId}
                   onChange={(val) => setSelectedRefundCustomerId(val)}
-                  placeholder="Search and select student by name, passport, or company..."
+                  placeholder="Search and select worker by name, passport, or company..."
                   searchPlaceholder="Type name, passport number, NID, employer..."
                   icon={<User size={15} className="text-[#0b4da2]" />}
                 />
@@ -1449,7 +1449,7 @@ export default function CustomerDashboardContent({
               {selectedRefundCustomer && selectedRefundCustomerBalance && (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">Student Financial Balance:</span>
+                    <span className="text-xs font-bold text-slate-700">Customer Financial Balance:</span>
                     <span className="text-[11px] font-semibold text-slate-500">
                       Passport: {selectedRefundCustomer.passport_no || '—'}
                     </span>

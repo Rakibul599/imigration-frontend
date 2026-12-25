@@ -38,7 +38,7 @@ interface FutureCustomersContentProps {
 
 export default function FutureCustomersContent({
   portalType = 'superadmin',
-  baseRoute = '/students',
+  baseRoute = '/customers',
 }: FutureCustomersContentProps) {
   const [customers, setCustomers] = useState<FutureCustomerRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -112,7 +112,7 @@ export default function FutureCustomersContent({
     e.preventDefault();
 
     if (!formName.trim()) {
-      showToast('error', 'Student Name is required.');
+      showToast('error', 'Customer Name is required.');
       return;
     }
     if (!formPhone.trim()) {
@@ -138,7 +138,7 @@ export default function FutureCustomersContent({
           leaving_address: formAddress,
           status: formStatus,
         });
-        showToast('success', `Future student "${formName}" updated successfully.`);
+        showToast('success', `Future customer "${formName}" updated successfully.`);
       } else {
         await saveFutureCustomer({
           customer_name: formName,
@@ -147,12 +147,12 @@ export default function FutureCustomersContent({
           leaving_address: formAddress,
           status: formStatus,
         });
-        showToast('success', `Future student "${formName}" created successfully.`);
+        showToast('success', `Future customer "${formName}" created successfully.`);
       }
       setIsCreateModalOpen(false);
       setEditingCustomer(null);
     } catch (err: any) {
-      showToast('error', err.message || 'Failed to save future student');
+      showToast('error', err.message || 'Failed to save future customer');
     } finally {
       setSubmitting(false);
     }
@@ -162,7 +162,7 @@ export default function FutureCustomersContent({
     try {
       await deleteFutureCustomer(id);
       setDeleteConfirmId(null);
-      showToast('info', 'Future student record deleted.');
+      showToast('info', 'Future customer record deleted.');
     } catch (err: any) {
       showToast('error', err.message || 'Failed to delete record');
     }
@@ -222,10 +222,10 @@ export default function FutureCustomersContent({
               <span>Candidate &amp; Prospective Registry</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white m-0">
-              Future Student Management
+              Future Customer Management
             </h1>
             <p className="text-xs text-blue-100/90 mt-1 max-w-xl leading-relaxed m-0">
-              Upcoming prospective students and future students scheduled for visa intake, biometrics verification, and foreign permit registration.
+              Upcoming prospective workers and future customers scheduled for visa intake, biometrics verification, and foreign permit registration.
             </p>
           </div>
 
@@ -236,7 +236,7 @@ export default function FutureCustomersContent({
               className="inline-flex items-center gap-2 bg-[#22a34a] hover:bg-[#1b843c] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer border-0 whitespace-nowrap"
             >
               <Plus size={16} />
-              <span>Add Future Student</span>
+              <span>Add Future Customer</span>
             </button>
           </div>
         </div>
@@ -247,7 +247,7 @@ export default function FutureCustomersContent({
         <div className="bg-white border border-slate-200 hover:border-indigo-400 rounded-xl p-5 shadow-xs transition-all flex flex-col justify-between group">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-              Total Future Students
+              Total Future Customers
             </span>
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0b4da2] flex items-center justify-center shrink-0">
               <Users size={16} />
@@ -255,7 +255,7 @@ export default function FutureCustomersContent({
           </div>
           <div>
             <div className="text-2xl font-black text-slate-900 tracking-tight">{totalCount}</div>
-            <div className="text-[11px] text-slate-400 mt-1">Prospective student candidates</div>
+            <div className="text-[11px] text-slate-400 mt-1">Prospective worker candidates</div>
           </div>
         </div>
 
@@ -300,7 +300,7 @@ export default function FutureCustomersContent({
           </div>
           <div>
             <div className="text-2xl font-black text-purple-600 tracking-tight">{convertedCount}</div>
-            <div className="text-[11px] text-slate-400 mt-1">Onboarded into student directory</div>
+            <div className="text-[11px] text-slate-400 mt-1">Onboarded into worker directory</div>
           </div>
         </div>
       </div>
@@ -319,7 +319,7 @@ export default function FutureCustomersContent({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by student name, phone, email, or address..."
+              placeholder="Search by customer name, phone, email, or address..."
               className="w-full pl-9 pr-4 py-2 bg-slate-50/70 border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white transition-all font-medium"
             />
             {searchQuery && (
@@ -354,7 +354,7 @@ export default function FutureCustomersContent({
           <table className="w-full text-left text-xs text-slate-700 border-collapse">
             <thead>
               <tr className="bg-slate-50/80 text-slate-600 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200">
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">Student Name</th>
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">Customer Name</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[150px]">Phone No</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[180px]">Email No</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[240px]">Leaving Address</th>
@@ -368,11 +368,11 @@ export default function FutureCustomersContent({
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500">
                     <Users size={36} className="mx-auto text-slate-300 mb-2" />
-                    <p className="text-sm font-semibold text-slate-700">No future students found</p>
+                    <p className="text-sm font-semibold text-slate-700">No future customers found</p>
                     <p className="text-xs text-slate-400 mt-1 mb-4">
                       {searchQuery
                         ? 'Try clearing the search query or changing filters'
-                        : 'Click "Add Future Student" to register your first candidate'}
+                        : 'Click "Add Future Customer" to register your first candidate'}
                     </p>
                     <button
                       type="button"
@@ -380,7 +380,7 @@ export default function FutureCustomersContent({
                       className="inline-flex items-center gap-1.5 bg-[#0b4da2] text-white px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer border-0 shadow-xs"
                     >
                       <Plus size={14} />
-                      <span>Add Future Student</span>
+                      <span>Add Future Customer</span>
                     </button>
                   </td>
                 </tr>
@@ -478,7 +478,7 @@ export default function FutureCustomersContent({
                           <Link
                             href={createFullUrl}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition-colors no-underline"
-                            title="Convert candidate to full student permit application"
+                            title="Convert candidate to full customer permit application"
                           >
                             <span>Convert</span>
                             <ArrowRight size={12} />
@@ -489,7 +489,7 @@ export default function FutureCustomersContent({
                             type="button"
                             onClick={() => openEditModal(cust)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-[#0b4da2] hover:bg-blue-50 transition-colors cursor-pointer border-0 bg-transparent"
-                            title="Edit student details"
+                            title="Edit customer details"
                           >
                             <Edit2 size={14} />
                           </button>
@@ -499,7 +499,7 @@ export default function FutureCustomersContent({
                             type="button"
                             onClick={() => setDeleteConfirmId(cust.id)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer border-0 bg-transparent"
-                            title="Delete student"
+                            title="Delete customer"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -527,7 +527,7 @@ export default function FutureCustomersContent({
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-white m-0">
-                    {editingCustomer ? 'Edit Future Student' : 'Create Future Student'}
+                    {editingCustomer ? 'Edit Future Customer' : 'Create Future Customer'}
                   </h3>
                   <p className="text-[11px] text-blue-100/80 m-0">
                     Fill the candidate details to register for upcoming permit intake
@@ -548,7 +548,7 @@ export default function FutureCustomersContent({
               {/* Field 1: Customer Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-800 mb-1">
-                  Student Name <span className="text-rose-500">*</span>
+                  Customer Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -618,7 +618,7 @@ export default function FutureCustomersContent({
                   type="submit"
                   className="px-5 py-2 bg-[#22a34a] hover:bg-[#1b843c] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer border-0"
                 >
-                  {editingCustomer ? 'Update Future Student' : 'Save Future Student'}
+                  {editingCustomer ? 'Update Future Customer' : 'Save Future Customer'}
                 </button>
               </div>
             </form>
@@ -633,9 +633,9 @@ export default function FutureCustomersContent({
             <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
               <Trash2 size={24} />
             </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">Delete Future Student</h3>
+            <h3 className="text-sm font-bold text-slate-900 mb-1">Delete Future Customer</h3>
             <p className="text-xs text-slate-500 mb-5">
-              Are you sure you want to delete this prospective student record? This action cannot be undone.
+              Are you sure you want to delete this prospective customer record? This action cannot be undone.
             </p>
             <div className="flex items-center justify-center gap-3">
               <button

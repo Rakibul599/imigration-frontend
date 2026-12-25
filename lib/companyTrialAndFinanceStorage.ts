@@ -2,7 +2,7 @@
  * Company Trial Applications, Customer Quotations & Payment Invoices API Service
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
 export type PlanPackageKey = '1_month' | '3_months' | '6_months' | '10_months' | (string & {});
 

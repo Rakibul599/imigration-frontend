@@ -23,7 +23,7 @@ export const DEFAULT_SIDEBAR_STYLING = {
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  site_name: 'Students & Employer Services',
+  site_name: 'Foreign Workers & Employer Services',
   site_tagline: 'Official Digital Portal',
   site_logo: '/images/agency-logo.jpg',
   site_favicon: '/favicon.ico',
@@ -123,7 +123,7 @@ export function saveSettingsToLocal(settings: SiteSettings): void {
  * Fetch settings from Laravel backend API
  */
 export async function fetchSiteSettings(): Promise<SiteSettings> {
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
   try {
     const res = await fetch(`${apiBase}/settings`, { cache: 'no-store' });
     if (res.ok) {
@@ -145,7 +145,7 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
 export async function saveSiteSettingsToBackend(
   data: FormData | Partial<SiteSettings>
 ): Promise<SiteSettings> {
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
   let res: Response;
   if (data instanceof FormData) {

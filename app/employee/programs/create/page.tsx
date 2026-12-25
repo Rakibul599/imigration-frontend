@@ -1,6 +1,6 @@
 'use client';
 
-import CreateProgramPage from '@/components/pages/ProgramsCreate';
+import CreateProgramPage from '@/app/superadmin/programs/create/page';
 
 export default function EmployeeCreateProgramPage() {
   return <CreateProgramPage />;

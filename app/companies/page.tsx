@@ -570,7 +570,7 @@ export default function CompaniesPage() {
 
     setIsSubmittingPayment(true);
     try {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
       const dueInfo = getCompanyDueInfo(payingCompany);
       const payDate = new Date().toISOString().slice(0, 10);
       const selectedPlanName = paymentInfo.planName || payingCompany.subscription_plan_key || 'Subscription Package';
@@ -604,7 +604,7 @@ export default function CompaniesPage() {
               amount,
               reference: payReference,
               notes: payNotes,
-              requested_by: currentUser?.name || currentUser?.email || 'Student Admin',
+              requested_by: currentUser?.name || currentUser?.email || 'Master Admin',
             }),
           }
         );
@@ -736,7 +736,7 @@ export default function CompaniesPage() {
         reference: payload.reference,
         notes: payload.notes,
         mode: 'request',
-        requested_by: currentUser?.name || currentUser?.email || 'Student Admin',
+        requested_by: currentUser?.name || currentUser?.email || 'Master Admin',
         payment_slip: payload.payment_slip,
         payment_slip_name: payload.payment_slip_name,
       });
@@ -844,7 +844,7 @@ export default function CompaniesPage() {
             Please select a company
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Authorized employer entities registered with Malaysian Student Portal.
+            Authorized employer entities registered with Malaysian Foreign Worker Portal.
           </p>
         </div>
         <div className="w-full border-b border-slate-200 mb-6" />
@@ -876,7 +876,7 @@ export default function CompaniesPage() {
             <div className="flex items-center gap-2.5">
               <Sparkles className="text-blue-600 shrink-0" size={18} />
               <span>
-                <strong>Subscription Portal Active:</strong> Enterprise multi-entity license valid through 2026. All company workforce allocations and student biometric records verified.
+                <strong>Subscription Portal Active:</strong> Enterprise multi-entity license valid through 2026. All company workforce allocations and foreign worker biometric records verified.
               </span>
             </div>
             <button
@@ -1373,7 +1373,7 @@ export default function CompaniesPage() {
                             No Companies Assigned
                           </div>
                           <p className="text-xs text-slate-500 m-0">
-                            Your {isMasterAdminRole ? 'Student Admin' : 'employee'} profile ({currentUser?.name}) currently has no assigned companies. Please contact your Super Administrator to grant you access.
+                            Your {isMasterAdminRole ? 'Master Admin' : 'employee'} profile ({currentUser?.name}) currently has no assigned companies. Please contact your Super Administrator to grant you access.
                           </p>
                         </div>
                       ) : (
@@ -1489,7 +1489,7 @@ export default function CompaniesPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Active Students:</span>
+                  <span className="text-slate-500">Active Workers:</span>
                   <strong className="text-slate-800">
                     {showSettingsModal.totalWorkers.toLocaleString()}
                   </strong>
@@ -1527,12 +1527,12 @@ export default function CompaniesPage() {
 
         // Determine target routes based on user role
         const isSuperAdmin = !currentUser?.role || currentUser?.role === 'SuperAdmin';
-        const invoicesHref = isSuperAdmin ? '/studentadmin/companies/invoices' : `/services?company=${encodeURIComponent(viewingDueCompany.id)}`;
+        const invoicesHref = isSuperAdmin ? '/superadmin/companies/invoices' : `/services?company=${encodeURIComponent(viewingDueCompany.id)}`;
         const customerPendingHref = isSuperAdmin
-          ? '/studentadmin/students/pending-amount'
+          ? '/superadmin/customers/pending-amount'
           : currentUser?.role === 'MasterAdmin'
-            ? '/studentadmin/students/pending-amount'
-            : '/employee/students/pending-amount';
+            ? '/masteradmin/customers/pending-amount'
+            : '/employee/customers/pending-amount';
 
         return (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1656,7 +1656,7 @@ export default function CompaniesPage() {
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-1.5 font-bold text-xs text-slate-800">
                       <Wallet size={14} className="text-amber-600" />
-                      <span>Student Pending Dues</span>
+                      <span>Foreign Worker Pending Dues</span>
                     </div>
                     <span className="font-mono font-bold text-xs text-slate-900">
                       RM {(dueInfo.customerDue > 0 ? dueInfo.customerDue : dueInfo.walletPending).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
@@ -1672,7 +1672,7 @@ export default function CompaniesPage() {
                         >
                           <div>
                             <div className="font-semibold text-slate-800">
-                              {rec.customer_name} ({rec.passport_no || 'Student'})
+                              {rec.customer_name} ({rec.passport_no || 'Worker'})
                             </div>
                             <div className="text-[10px] text-slate-400">
                               Target: RM {Number(rec.target_amount).toFixed(2)} • Deposited: RM {Number(rec.total_deposited).toFixed(2)}
@@ -1686,7 +1686,7 @@ export default function CompaniesPage() {
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-500 m-0">
-                      Student pending ledger allocation based on active/inactive quota and recorded student metrics (RM {dueInfo.walletPending.toLocaleString()}).
+                      Foreign worker pending ledger allocation based on active/inactive quota and recorded worker metrics (RM {dueInfo.walletPending.toLocaleString()}).
                     </p>
                   )}
 
@@ -1765,7 +1765,7 @@ export default function CompaniesPage() {
         isOpen={Boolean(walletTargetCompany)}
         onClose={() => setWalletTargetCompany(null)}
         company={walletTargetCompany}
-        defaultDepositorName={currentUser?.name || currentUser?.email || 'Student Admin'}
+        defaultDepositorName={currentUser?.name || currentUser?.email || 'Master Admin'}
         isSubmitting={isSubmittingWallet}
         onSubmit={handleConfirmAddWalletBalance}
       />

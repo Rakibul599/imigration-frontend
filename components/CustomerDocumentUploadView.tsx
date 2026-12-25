@@ -196,7 +196,7 @@ export default function CustomerDocumentUploadView({
       if (id) counts[id] = (counts[id] || 0) + 1;
     });
     const options: Select2Option[] = [
-      { value: 'ALL', label: 'All Programs', subLabel: 'Students of every program', badge: `${scopedCustomers.length}` },
+      { value: 'ALL', label: 'All Programs', subLabel: 'Customers of every program', badge: `${scopedCustomers.length}` },
     ];
     Object.keys(counts)
       .map((id) => ({ id, program: programs.find((p) => String(p.id) === id) }))
@@ -206,7 +206,7 @@ export default function CustomerDocumentUploadView({
           value: id,
           label: program?.name || `Program #${id}`,
           subLabel: [program?.code, program?.year].filter(Boolean).join(' • ') || undefined,
-          badge: `${counts[id]} students`,
+          badge: `${counts[id]} customers`,
         });
       });
     return options;
@@ -273,7 +273,7 @@ export default function CustomerDocumentUploadView({
         <ShieldAlert size={48} className="mx-auto text-amber-500 mb-3" />
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
         <p className="text-xs text-slate-500 mt-2 mb-0">
-          You do not have permission to access the Documents Upload portal. Please contact your Super Administrator or Student Administrator to grant access.
+          You do not have permission to access the Documents Upload portal. Please contact your Super Administrator or Master Administrator to grant access.
         </p>
       </div>
     );
@@ -318,10 +318,10 @@ export default function CustomerDocumentUploadView({
             </div>
             <div>
               <h1 className="text-lg font-bold text-slate-900 m-0">
-                Student Documents Upload
+                Foreign Customer Documents Upload
               </h1>
               <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Centralized document dossier repository &bull; Select student using Select2 &bull; Upload passports, NID, visa, and certificates.
+                Centralized document dossier repository &bull; Select customer using Select2 &bull; Upload passports, NID, visa, and certificates.
               </p>
             </div>
           </div>
@@ -333,7 +333,7 @@ export default function CustomerDocumentUploadView({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors no-underline"
           >
             <Users size={14} />
-            <span>Student List</span>
+            <span>Customer List</span>
           </Link>
 
           <button
@@ -363,13 +363,13 @@ export default function CustomerDocumentUploadView({
           </div>
           <div className="w-full sm:max-w-md">
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Select Student <span className="text-red-500">*</span>
+              Select Customer / Worker <span className="text-red-500">*</span>
             </label>
             <Select2Search
               options={customerOptions}
               value={selectedCustomerId}
               onChange={(val) => setSelectedCustomerId(val)}
-              placeholder="Search and select a student..."
+              placeholder="Search and select a foreign customer..."
             />
           </div>
           </div>
@@ -380,7 +380,7 @@ export default function CustomerDocumentUploadView({
                 Existing Documents: <strong className="text-emerald-700 font-mono font-bold">{documents.length}</strong>
               </span>
             ) : (
-              <span>Total Students: <strong className="text-slate-800 font-mono">{programCustomers.length}</strong></span>
+              <span>Total Customers: <strong className="text-slate-800 font-mono">{programCustomers.length}</strong></span>
             )}
           </div>
         </div>
@@ -431,7 +431,7 @@ export default function CustomerDocumentUploadView({
                 )}
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 block">
-                Student
+                Customer / Worker
               </span>
               <h3 className="text-sm sm:text-base font-black text-slate-900 m-0 mt-0.5 leading-snug">
                 {selectedCustomer.full_name}
@@ -445,7 +445,7 @@ export default function CustomerDocumentUploadView({
           </div>
         ) : (
           <div className="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
-            Please search and select a student above to upload, review, or replace their official documents.
+            Please search and select a foreign customer above to upload, review, or replace their official documents.
           </div>
         )}
       </div>
@@ -460,7 +460,7 @@ export default function CustomerDocumentUploadView({
           subtitle="Uploaded files can be viewed and downloaded here. Use Add Document to upload new ones."
           pageSize={5}
           singleCustomer
-          emptyText="No documents uploaded for this student yet."
+          emptyText="No documents uploaded for this customer yet."
           headerActions={
             <>
               {(portalType !== 'employee' || getEmployeePanelAccess(currentUser, 'documents').create) && (

@@ -50,7 +50,7 @@ export interface AttendanceSettingsPayload {
   holidays: PublicHoliday[];
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
 /** Default fallback schedule */
 export const DEFAULT_SCHEDULE: AttendanceSchedule = {

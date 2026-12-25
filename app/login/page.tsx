@@ -123,7 +123,7 @@ function LoginForm() {
       setIsLoading(false);
       setFeedback({
         type: 'error',
-        message: 'This account is a Student profile. Please switch to the "Student Portal" tab to log in.',
+        message: 'This account is a Foreign Worker profile. Please switch to the "Foreign Worker Portal" tab to log in.',
       });
       return;
     }
@@ -444,7 +444,7 @@ function LoginForm() {
               </div>
               <div>
                 <p className="text-lg font-extrabold tracking-wide m-0 leading-none">ACCO</p>
-                <p className="text-[11px] text-blue-100/80 m-0 mt-1">Employee &amp; Student Portal</p>
+                <p className="text-[11px] text-blue-100/80 m-0 mt-1">Employee &amp; Worker Portal</p>
               </div>
             </div>
 
@@ -454,14 +454,14 @@ function LoginForm() {
               Please sign in to continue.
             </h2>
             <p className="text-sm text-blue-100/85 leading-relaxed m-0">
-              Student Visa Management Portal
+              Malaysian Immigration Department &bull; Foreign Workers Division
             </p>
           </div>
 
           <div className="relative mt-8 md:mt-10 flex items-start gap-2.5 text-[11.5px] text-blue-100/80 leading-relaxed">
             <Info size={15} className="shrink-0 mt-0.5 text-blue-200" />
             <p className="m-0">
-              Didn&apos;t receive your User ID? Please contact the Students Division counter for your work location.
+              Didn&apos;t receive your User ID? Please contact the Foreign Workers Division counter for your work location.
             </p>
           </div>
         </div>
@@ -516,14 +516,14 @@ function LoginForm() {
                   }`}
                 >
                   <Globe2 size={14} />
-                  <span>Student Portal</span>
+                  <span>Foreign Worker Portal</span>
                 </button>
               </div>
 
               {/* Portal heading */}
               <div>
                 <h2 className="text-lg font-extrabold text-slate-900 m-0">
-                  {activePortalTab === 'employee' ? 'Employee sign in' : 'Student sign in'}
+                  {activePortalTab === 'employee' ? 'Employee sign in' : 'Foreign worker sign in'}
                 </h2>
                 <p className="text-[13px] text-slate-500 mt-1 mb-0">
                   {activePortalTab === 'employee'
@@ -640,7 +640,7 @@ function LoginForm() {
       {/* Administrator entry */}
       <div className="mt-5 text-center">
         <Link
-          href="/studentadmin/login"
+          href="/superadmin/login"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0b4da2] transition-colors no-underline"
         >
           <ShieldCheck size={14} />

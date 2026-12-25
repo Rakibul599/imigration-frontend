@@ -1,6 +1,6 @@
 'use client';
 
-import ProgramsListPage from '@/components/pages/Programs';
+import ProgramsListPage from '@/app/superadmin/programs/page';
 
 export default function EmployeeProgramsPage() {
   return <ProgramsListPage />;

@@ -523,7 +523,7 @@ export default function CustomerDepositAmountView({
       return;
     }
     if (!selectedCustomerId || !selectedCustomer) {
-      showToast('info', 'Please select a student.');
+      showToast('info', 'Please select a customer.');
       return;
     }
     if (!formAmount || Number(formAmount) <= 0) {
@@ -638,7 +638,7 @@ export default function CustomerDepositAmountView({
     const rows = reportRecords.map((r, idx) => ({
       'SL': idx + 1,
       'Deposit Date': r.deposit_date || '',
-      'Student': r.customer_name || '',
+      'Customer': r.customer_name || '',
       'Passport No': r.passport_no || '',
       'Company': getReportRowCompany(r),
       'Program': r.program_name || '',
@@ -704,7 +704,7 @@ export default function CustomerDepositAmountView({
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Student Deposit Report - ${escapeHtml(selectedCustomer?.full_name || 'All Students')}</title>
+  <title>Customer Deposit Report - ${escapeHtml(selectedCustomer?.full_name || 'All Customers')}</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; font-size: 12px; }
@@ -729,7 +729,7 @@ export default function CustomerDepositAmountView({
 <body>
   <div class="header">
     <div>
-      <h1>Student Deposit Report</h1>
+      <h1>Customer Deposit Report</h1>
       <div class="muted">Printed on ${printedOn}</div>
     </div>
     <div class="muted" style="text-align:right">${reportRecords.length} deposit record(s)</div>
@@ -737,14 +737,14 @@ export default function CustomerDepositAmountView({
   ${
     selectedCustomer
       ? `<div class="info">
-    <div><span>Student:</span> <strong>${escapeHtml(selectedCustomer.full_name)}</strong></div>
+    <div><span>Customer:</span> <strong>${escapeHtml(selectedCustomer.full_name)}</strong></div>
     <div><span>Company:</span> <strong>${escapeHtml(companyInfo?.name || selectedCustomer.company_id || '—')}</strong></div>
     <div><span>Passport No:</span> ${escapeHtml(selectedCustomer.passport_no || '—')}</div>
     <div><span>Program:</span> ${escapeHtml(resolveCustomerProgramName(selectedCustomer) || '—')}</div>
     <div><span>NID No:</span> ${escapeHtml(selectedCustomer.nid_no || '—')}</div>
     <div><span>Sector:</span> ${escapeHtml(selectedCustomer.working_sector || '—')}</div>
   </div>`
-      : `<div class="info"><div><span>Scope:</span> <strong>All students</strong></div></div>`
+      : `<div class="info"><div><span>Scope:</span> <strong>All customers</strong></div></div>`
   }
   <div class="kpis">
     <div class="kpi"><div class="label">Total Target</div><div class="value">${formatRM(kpiData.target)}</div></div>
@@ -800,14 +800,14 @@ export default function CustomerDepositAmountView({
         </div>
         <h2 className="text-lg font-bold text-slate-800 m-0">Access Denied: Deposit Amount Module</h2>
         <p className="text-xs text-slate-500 max-w-md mt-1 mb-4">
-          Your employee role has not been granted authorization to access the Student Deposit Amount module. Please contact your Student Admin or Super Administrator.
+          Your employee role has not been granted authorization to access the Customer Deposit Amount module. Please contact your Master Admin or Super Administrator.
         </p>
         <Link
           href={baseRoute}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083c80] px-4 py-2 rounded-xl transition-all no-underline"
         >
           <ArrowLeft size={14} />
-          <span>Back to Students</span>
+          <span>Back to Customers</span>
         </Link>
       </div>
     );
@@ -818,7 +818,7 @@ export default function CustomerDepositAmountView({
     <div>
       <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
         <Users size={14} className="text-emerald-600" />
-        <span>Select Student <span className="text-red-500">*</span></span>
+        <span>Select Customer <span className="text-red-500">*</span></span>
       </label>
       <Select2Search
         options={customerOptions}
@@ -915,7 +915,7 @@ export default function CustomerDepositAmountView({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors no-underline"
             >
               <Users size={14} />
-              <span>Student List</span>
+              <span>Customer List</span>
             </Link>
           </div>
         </div>
@@ -966,7 +966,7 @@ export default function CustomerDepositAmountView({
                 )}
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 block">
-                Student
+                Customer / Worker
               </span>
               <h3 className="text-sm sm:text-base font-black text-slate-900 m-0 mt-0.5 leading-snug">
                 {selectedCustomer.full_name}
@@ -978,7 +978,7 @@ export default function CustomerDepositAmountView({
           </div>
         ) : (
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-400">
-            Select a student above to view company details and student profile.
+            Select a customer above to view company details and customer profile.
           </div>
         )}
       </div>
@@ -1105,7 +1105,7 @@ export default function CustomerDepositAmountView({
               </div>
               <div>
                 <h2 className="text-base font-bold text-slate-900 m-0">
-                  {editingId ? 'Edit Deposit Record' : 'Record Student Deposit'}
+                  {editingId ? 'Edit Deposit Record' : 'Record Customer Deposit'}
                 </h2>
                 <p className="text-xs text-slate-500 m-0">
                   Enter deposit amount, bank name, payment document purpose, and voucher slip.
@@ -1190,7 +1190,7 @@ export default function CustomerDepositAmountView({
                   value={formProgram}
                   disabled
                   readOnly
-                  placeholder="Auto-selected from student"
+                  placeholder="Auto-selected from customer"
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-100 font-semibold text-slate-600 cursor-not-allowed select-none"
                 />
               </div>
@@ -1206,7 +1206,7 @@ export default function CustomerDepositAmountView({
                   value={formSector}
                   disabled
                   readOnly
-                  placeholder="Auto-selected from student"
+                  placeholder="Auto-selected from customer"
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-100 font-semibold text-slate-600 cursor-not-allowed select-none"
                 />
               </div>
@@ -1233,7 +1233,7 @@ export default function CustomerDepositAmountView({
                     </optgroup>
                   )}
                   {selectedCustomer?.documents && selectedCustomer.documents.length > 0 && (
-                    <optgroup label="Student Profile Documents">
+                    <optgroup label="Customer Profile Documents">
                       {selectedCustomer.documents.map((d, i) => (
                         <option key={i} value={d.name}>
                           {d.name} {d.service_name ? `[${d.service_name}]` : ''}
@@ -1375,7 +1375,7 @@ export default function CustomerDepositAmountView({
               <div className="text-xs text-slate-500">
                 {selectedCustomer && (
                   <span>
-                    Student: <strong className="text-slate-800">{selectedCustomer.full_name}</strong> |
+                    Customer: <strong className="text-slate-800">{selectedCustomer.full_name}</strong> |
                     Target:{' '}
                     <strong className="text-blue-900 font-mono">
                       RM {depositCalculationPreview?.targetAmount.toLocaleString()}
@@ -1393,7 +1393,7 @@ export default function CustomerDepositAmountView({
                 className="inline-flex items-center gap-2 bg-[#22a34a] hover:bg-[#1b843c] text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-xs transition-colors cursor-pointer border-0"
               >
                 <CheckCircle2 size={15} />
-                <span>{editingId ? 'Update Deposit Entry' : 'Record Student Deposit'}</span>
+                <span>{editingId ? 'Update Deposit Entry' : 'Record Customer Deposit'}</span>
               </button>
             </div>
           </form>

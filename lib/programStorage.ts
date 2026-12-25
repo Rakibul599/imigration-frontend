@@ -22,7 +22,7 @@ export interface ProgramRecord {
 }
 
 const ALL_PROGRAMS_CACHE_KEY = 'agency_programs_cache';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
 /**
  * Inside the Master Admin panel a Master Admin sees only the programs of its own
@@ -30,7 +30,7 @@ const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:80
  */
 export function getMasterAdminProgramScope(): { id: number; companies: string[] } | null {
   if (typeof window === 'undefined') return null;
-  if (!window.location.pathname.startsWith('/studentadmin')) return null;
+  if (!window.location.pathname.startsWith('/masteradmin')) return null;
   try {
     const raw = localStorage.getItem('masterAdminUser');
     if (!raw) return null;
@@ -224,7 +224,7 @@ export async function fetchProgramCustomers(id: number | string): Promise<{ prog
       return await res.json();
     }
   } catch (err) {
-    console.warn(`Failed to fetch students for program ${id}:`, err);
+    console.warn(`Failed to fetch customers for program ${id}:`, err);
   }
   return null;
 }

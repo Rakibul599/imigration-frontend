@@ -157,7 +157,7 @@ function DocumentPreviewContent() {
     );
   }, [docTypeParam, docNameParam, docUrl]);
 
-  const workerName = customer?.full_name || 'REGISTERED STUDENT';
+  const workerName = customer?.full_name || 'REGISTERED WORKER';
   const passportNo = customer?.passport_no || 'N/A';
   const nationality = customer?.country || 'BANGLADESH';
   const refNo = `MYP-2026-${String(customer?.id || 1).padStart(6, '0')}`;
@@ -166,7 +166,7 @@ function DocumentPreviewContent() {
 
   // Share message text
   const shareText = useMemo(() => {
-    return `🏛️ *JABATAN IMIGRESEN MALAYSIA (JIM)*\n━━━━━━━━━━━━━━━━━━━━━━━━\n📄 *Document:* ${docNameParam}\n👤 *Student:* ${workerName}\n🛂 *Passport:* ${passportNo}\n🌍 *Nationality:* ${nationality}\n📋 *Reference:* ${refNo}\n🏢 *Employer:* ${activeCompany.name} (${activeCompany.roc})\n📅 *Issued:* ${issueDate} | *Expires:* ${expireDate}\n✅ *Status:* APPROVED & VERIFIED\n\n🔗 *Document Link:* ${docUrl || (typeof window !== 'undefined' ? window.location.href : '')}\n━━━━━━━━━━━━━━━━━━━━━━━━\n_Official JIM Employer Document Verification Portal_`;
+    return `🏛️ *JABATAN IMIGRESEN MALAYSIA (JIM)*\n━━━━━━━━━━━━━━━━━━━━━━━━\n📄 *Document:* ${docNameParam}\n👤 *Worker:* ${workerName}\n🛂 *Passport:* ${passportNo}\n🌍 *Nationality:* ${nationality}\n📋 *Reference:* ${refNo}\n🏢 *Employer:* ${activeCompany.name} (${activeCompany.roc})\n📅 *Issued:* ${issueDate} | *Expires:* ${expireDate}\n✅ *Status:* APPROVED & VERIFIED\n\n🔗 *Document Link:* ${docUrl || (typeof window !== 'undefined' ? window.location.href : '')}\n━━━━━━━━━━━━━━━━━━━━━━━━\n_Official JIM Employer Document Verification Portal_`;
   }, [docNameParam, workerName, passportNo, nationality, refNo, activeCompany, issueDate, expireDate, docUrl]);
 
   const handleWhatsAppSend = () => {
@@ -689,7 +689,7 @@ function DocumentPreviewContent() {
             </div>
 
             <p className="text-xs text-slate-500 mt-3 mb-4 leading-relaxed">
-              Share <strong>{docNameParam}</strong> for student{' '}
+              Share <strong>{docNameParam}</strong> for worker{' '}
               <strong>{workerName}</strong> via WhatsApp, native mobile apps, or copy link.
             </p>
 
@@ -707,7 +707,7 @@ function DocumentPreviewContent() {
                   <div className="text-left">
                     <div className="leading-tight">Share to WhatsApp</div>
                     <div className="text-[10px] text-white/80 font-normal">
-                      Send directly to student, employer, or agency chat
+                      Send directly to worker, employer, or agency chat
                     </div>
                   </div>
                 </div>
@@ -749,7 +749,7 @@ function DocumentPreviewContent() {
                       {copyFeedback ? 'Copied to Clipboard!' : 'Copy Verification Summary'}
                     </div>
                     <div className="text-[10px] text-slate-500 font-normal">
-                      Includes student, passport &amp; verification details
+                      Includes worker, passport &amp; verification details
                     </div>
                   </div>
                 </div>

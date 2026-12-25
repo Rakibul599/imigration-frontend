@@ -96,17 +96,17 @@ function AdminAssignJoiningLetterContent({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Path helper
-  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/studentadmin');
+  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
   const listPageUrl = portalType === 'masteradmin'
-    ? '/studentadmin/employees/joining-letter'
+    ? '/masteradmin/employees/joining-letter'
     : isDedicatedSuperadmin
     ? '/employees/joining-letter'
-    : '/studentadmin/employees/joining-letter';
+    : '/superadmin/employees/joining-letter';
 
   // Load employees
   useEffect(() => {
     setIsLoadingEmployees(true);
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
     fetch(`${apiBase}/employees`, { cache: 'no-store' })
       .then((r) => r.json())
@@ -236,7 +236,7 @@ function AdminAssignJoiningLetterContent({
     setIsSubmitting(true);
     setFeedback(null);
 
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
     try {
       const empRes = await fetch(`${apiBase}/employees/${selectedEmployee.id}`, { cache: 'no-store' });

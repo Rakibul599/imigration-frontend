@@ -49,10 +49,10 @@ import { resolveCostProgram } from '@/lib/costProgram';
 const EXPENSE_CATEGORIES = [
   'Immigration Levi (JIM Direct)',
   'FOMEMA Medical Examination',
-  'Student Insurance & Security Bond',
+  'Foreign Worker Insurance & Security Bond',
   'Calling Visa & Stamping Fees',
   'Airport Clearance & Logistics',
-  'Student Quarantine / Hostel Setup',
+  'Worker Quarantine / Hostel Setup',
   'Agent Commission & Processing',
   'Corporate Employer Operational Expense',
 ];
@@ -167,7 +167,7 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
   }, [allRecords, allowedCompanyKeys, scopedCustomerIds]);
 
   // Panel prefix (/masteradmin, /superadmin or '') for links back to customer pages.
-  const panelPrefix = (pathname || '').replace(/\/students\/company-cost.*$/, '');
+  const panelPrefix = (pathname || '').replace(/\/customers\/company-cost.*$/, '');
 
   const selectedCustomer = useMemo(() => {
     if (!selectedCustomerId) return null;
@@ -266,7 +266,7 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
 
   const handleImportCustomerDocuments = () => {
     if (!selectedCustomer?.documents || selectedCustomer.documents.length === 0) {
-      showToast('info', 'This student does not have any profile documents to import.');
+      showToast('info', 'This customer does not have any profile documents to import.');
       return;
     }
     const imported: CompanyCostDocument[] = selectedCustomer.documents.map((d, i) => ({
@@ -300,7 +300,7 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCustomerId || !selectedCustomer) {
-      showToast('info', 'Please select a student first.');
+      showToast('info', 'Please select a customer first.');
       return;
     }
     if (documents.length === 0) {
@@ -482,30 +482,30 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
-                Student Finance
+                Customer Finance
               </span>
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight m-0">
-              Student Cost Amount
+              Customer Cost Amount
             </h1>
             <p className="text-xs text-slate-500 mt-1 m-0">
-              Record and track company expenses and document costs per student.
+              Record and track company expenses and document costs per customer.
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             <Link
-              href={`${panelPrefix}/students/pending-amount`}
+              href={`${panelPrefix}/customers/pending-amount`}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors no-underline"
             >
               <span>← Pending Amount</span>
             </Link>
             <Link
-              href={`${panelPrefix}/students`}
+              href={`${panelPrefix}/customers`}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors no-underline"
             >
               <Users size={14} />
-              <span>Student List</span>
+              <span>Customer List</span>
             </Link>
           </div>
         </div>
@@ -523,10 +523,10 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 m-0">
-                {editingId ? 'Edit Cost Record' : 'Add Student Cost Record'}
+                {editingId ? 'Edit Cost Record' : 'Add Customer Cost Record'}
               </h2>
               <p className="text-xs text-slate-500 m-0">
-                Select student, fill expense details, and attach cost documents.
+                Select customer, fill expense details, and attach cost documents.
               </p>
             </div>
           </div>
@@ -551,13 +551,13 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
             {/* Customer Select */}
             <div className="md:col-span-2">
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Select Student <span className="text-red-500">*</span>
+                Select Customer <span className="text-red-500">*</span>
               </label>
               <Select2Search
                 options={customerOptions}
                 value={selectedCustomerId}
                 onChange={(val) => setSelectedCustomerId(val)}
-                placeholder="Search by student name, passport number, NID..."
+                placeholder="Search by customer name, passport number, NID..."
               />
               {selectedCustomer && (
                 <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500 font-medium">
@@ -902,7 +902,7 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search student, passport, ref..."
+                placeholder="Search customer, passport, ref..."
                 className="pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-hidden w-48 sm:w-60"
               />
             </div>
@@ -944,7 +944,7 @@ export default function CompanyCostEntryView({ allowedCompanyIds = null }: Compa
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-4 min-w-[180px]">Student Name</th>
+                <th className="py-3 px-4 min-w-[180px]">Customer Name</th>
                 <th className="py-3 px-4 min-w-[130px]">Passport No</th>
                 <th className="py-3 px-4 min-w-[160px]">Company / Employer</th>
                 <th className="py-3 px-4 min-w-[150px]">Program</th>

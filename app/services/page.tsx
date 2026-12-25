@@ -211,7 +211,7 @@ function ServicesContent() {
 
     // If Employee, refresh live permissions & assigned_service_cards from backend to ensure real-time accuracy!
     if (user.role === 'Employee' && (user.id || user.employee_code)) {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
       fetch(`${apiBase}/employees/${user.id || user.employee_code}`, {
         headers: { Accept: 'application/json' },
       })
@@ -254,7 +254,7 @@ function ServicesContent() {
         })
         .catch(() => {});
     } else if (user.role === 'Customer' && user.id) {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
       fetch(`${apiBase}/customers/${user.id}`, {
         headers: { Accept: 'application/json' },
       })
@@ -290,7 +290,7 @@ function ServicesContent() {
         })
         .catch(() => {});
     } else if (user.role === 'MasterAdmin' && (user.id || (user as any).username)) {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
       fetch(`${apiBase}/master-admins/${user.id || (user as any).username}`, {
         headers: { Accept: 'application/json' },
       })
@@ -561,7 +561,7 @@ function ServicesContent() {
           value: comp.id,
           label: comp.name,
           subLabel: comp.sector || comp.roc,
-          badge: comp.totalWorkers ? `${comp.totalWorkers.toLocaleString()} students` : undefined,
+          badge: comp.totalWorkers ? `${comp.totalWorkers.toLocaleString()} workers` : undefined,
         });
       });
 
@@ -733,7 +733,7 @@ function ServicesContent() {
     }
 
     if (isCoreCustomer) {
-      return `/students?${p.toString()}`;
+      return `/customers?${p.toString()}`;
     }
     return `/document-download?${p.toString()}`;
   };
@@ -916,7 +916,7 @@ function ServicesContent() {
             <div className="flex items-center gap-2.5 font-semibold">
               <ShieldAlert size={18} className="shrink-0" />
               <span>
-                Access Restricted: Your {isMasterAdmin ? 'Student Admin' : 'employee'} profile (
+                Access Restricted: Your {isMasterAdmin ? 'Master Admin' : 'employee'} profile (
                 {currentUser?.name}) does not have clearance for &quot;{activeCompany.name}&quot;. You
                 only have access to your assigned companies.
               </span>
@@ -960,7 +960,7 @@ function ServicesContent() {
                     </p>
                   )}
                   <p className="m-0">
-                    Sector: <span className="font-semibold text-white">{companySectorsDisplay}</span> • Active Registered Students:{' '}
+                    Sector: <span className="font-semibold text-white">{companySectorsDisplay}</span> • Active Registered Foreign Workers:{' '}
                     <strong className="text-white font-semibold">
                       {activeCompany.totalWorkers.toLocaleString()}
                     </strong>
@@ -972,13 +972,13 @@ function ServicesContent() {
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
               {/* 1. Worker / Customer Financial Panel Button (Always visible at the top) */}
               <Link
-                href={`/student/panel?company=${encodeURIComponent(activeCompany.id)}`}
+                href={`/customer/panel?company=${encodeURIComponent(activeCompany.id)}`}
                 id="services-worker-panel-btn"
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg hover:shadow-xl transition-all cursor-pointer transform hover:-translate-y-0.5 no-underline border border-emerald-400/40 whitespace-nowrap"
-                title="Open Student Financial Panel"
+                title="Open Worker / Customer Financial Panel"
               >
                 <Wallet size={15} />
-                <span>Student Panel</span>
+                <span>Worker Panel</span>
               </Link>
 
               {/* 2. Admin / User Panel Button */}
@@ -995,7 +995,17 @@ function ServicesContent() {
                     {panelInfo.panelBadge}
                   </span>
                 </Link>
-              ) : null}
+              ) : (
+                <a
+                  href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || 'http://localhost:3002'}
+                  id="services-admin-console-btn"
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-400 via-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-xs font-black px-4 py-2.5 rounded-xl shadow-lg hover:shadow-xl transition-all cursor-pointer transform hover:-translate-y-0.5 no-underline border border-amber-300 ring-2 ring-amber-400/30 whitespace-nowrap"
+                  title="Open Admin Control Console"
+                >
+                  <LayoutDashboard size={16} className="text-slate-950" />
+                  <span className="tracking-wide">Control Console</span>
+                </a>
+              )}
 
               <Link
                 href="/companies"
@@ -1038,7 +1048,7 @@ function ServicesContent() {
                     </span>
                   </h4>
                   <p className="text-xs text-emerald-800 m-0 mt-0.5">
-                    Digital workforce documents and student records synchronized for{' '}
+                    Digital workforce documents and customer records synchronized for{' '}
                     {activeCompany.name} ({activeCompany.roc}).
                   </p>
                 </div>
@@ -1343,7 +1353,7 @@ function ServicesContent() {
                     {selectedServiceModal.title}
                   </h2>
                   <p className="text-xs text-blue-100/90 m-0 mt-1">
-                    Student documents attached for employer entity: <strong>{activeCompany.name}</strong> ({activeCompany.roc})
+                    Worker documents attached for employer entity: <strong>{activeCompany.name}</strong> ({activeCompany.roc})
                   </p>
                 </div>
               </div>
@@ -1368,7 +1378,7 @@ function ServicesContent() {
                   type="text"
                   value={docSearchQuery}
                   onChange={(e) => setDocSearchQuery(e.target.value)}
-                  placeholder="Filter by student name, passport, NID, or file name..."
+                  placeholder="Filter by worker name, passport, NID, or file name..."
                   className="w-full bg-white border border-slate-300 focus:border-[#0b4da2] rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 font-medium outline-none shadow-2xs"
                 />
               </div>
@@ -1378,11 +1388,11 @@ function ServicesContent() {
                   {modalDocuments.length} Document{modalDocuments.length === 1 ? '' : 's'} Found
                 </span>
                 <Link
-                  href={`/students?company=${encodeURIComponent(activeCompany.id)}`}
+                  href={`/customers?company=${encodeURIComponent(activeCompany.id)}`}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083a7c] px-3.5 py-1.5 rounded-xl transition-all shadow-2xs no-underline"
                 >
                   <Plus size={14} />
-                  <span>Attach In Student Form</span>
+                  <span>Attach In Customer Form</span>
                 </Link>
               </div>
             </div>
@@ -1478,10 +1488,10 @@ function ServicesContent() {
                         {/* Document Action Buttons */}
                         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                           <Link
-                            href={`/students?company=${encodeURIComponent(activeCompany.id)}&edit=${customer.id}`}
+                            href={`/customers?company=${encodeURIComponent(activeCompany.id)}&edit=${customer.id}`}
                             className="text-[11px] font-bold text-slate-500 hover:text-slate-800 transition-colors"
                           >
-                            Edit Student
+                            Edit Customer
                           </Link>
 
                           <div className="flex items-center gap-2">
@@ -1528,15 +1538,15 @@ function ServicesContent() {
                     No documents attached under &quot;{selectedServiceModal.title}&quot;
                   </h3>
                   <p className="text-xs text-slate-500 max-w-md mx-auto mt-2 leading-relaxed">
-                    When adding or editing student profiles for <strong>{activeCompany.name}</strong>, select &quot;{selectedServiceModal.title}&quot; in the <strong>&quot;Select Service Card&quot;</strong> dropdown during document upload. Attached files will automatically appear here!
+                    When adding or editing customer profiles for <strong>{activeCompany.name}</strong>, select &quot;{selectedServiceModal.title}&quot; in the <strong>&quot;Select Service Card&quot;</strong> dropdown during document upload. Attached files will automatically appear here!
                   </p>
                   <div className="mt-5">
                     <Link
-                      href={`/students?company=${encodeURIComponent(activeCompany.id)}`}
+                      href={`/customers?company=${encodeURIComponent(activeCompany.id)}`}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white text-xs font-bold transition-all shadow-sm no-underline"
                     >
                       <Plus size={15} />
-                      <span>Go to Student Management to Attach Files</span>
+                      <span>Go to Customer Management to Attach Files</span>
                     </Link>
                   </div>
                 </div>
@@ -1571,7 +1581,7 @@ function ServicesContent() {
                 </h3>
                 {previewDoc.customerName && (
                   <p className="text-[11px] text-slate-500 m-0 mt-0.5">
-                    Student: {previewDoc.customerName}
+                    Customer: {previewDoc.customerName}
                   </p>
                 )}
               </div>

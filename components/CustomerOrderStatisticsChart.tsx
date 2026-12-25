@@ -115,11 +115,11 @@ const getPresetDates = (preset: DatePreset): { start: string; end: string } => {
 };
 
 export const DEFAULT_CUSTOMER_CHART_CARDS = [
-  { key: 'total_customers', name: 'TOTAL STUDENTS', isCurrency: false },
+  { key: 'total_customers', name: 'TOTAL FOREIGN WORKERS', isCurrency: false },
   { key: 'active_permits', name: 'ACTIVE PERMITS', isCurrency: false },
-  { key: 'inactive_workers', name: 'INACTIVE STUDENTS', isCurrency: false },
-  { key: 'runaway_workers', name: 'RUNAWAY STUDENTS', isCurrency: false },
-  { key: 'blacklist_workers', name: 'BLACK LIST STUDENTS', isCurrency: false },
+  { key: 'inactive_workers', name: 'INACTIVE WORKERS', isCurrency: false },
+  { key: 'runaway_workers', name: 'RUNAWAY WORKERS', isCurrency: false },
+  { key: 'blacklist_workers', name: 'BLACK LIST WORKERS', isCurrency: false },
   { key: 'future_candidates', name: 'FUTURE CANDIDATES', isCurrency: false },
   { key: 'passport_verified', name: 'PASSPORT VERIFIED', isCurrency: false },
   { key: 'document_dossiers', name: 'DOCUMENT DOSSIERS', isCurrency: false },
@@ -201,7 +201,7 @@ export default function CustomerOrderStatisticsChart({
       effectiveCards.find((c) => c.key === selectedMetricKey) ||
       effectiveCards[0] || {
         key: 'total_customers',
-        name: 'TOTAL STUDENTS',
+        name: 'TOTAL FOREIGN WORKERS',
         isCurrency: false,
       }
     );
@@ -523,14 +523,14 @@ export default function CustomerOrderStatisticsChart({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight m-0">
-                Student Statistics
+                Customer Statistics
               </h2>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
                 {currentCard.name}
               </span>
             </div>
             <p className="text-xs text-slate-500 m-0 mt-0.5">
-              Daily order &amp; student performance breakdown
+              Daily order &amp; foreign worker performance breakdown
             </p>
           </div>
         </div>

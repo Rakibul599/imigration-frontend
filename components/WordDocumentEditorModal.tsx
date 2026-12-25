@@ -112,13 +112,13 @@ export default function WordDocumentEditorModal({
             </p>
             <hr style="border: 0; border-top: 1px solid #d4d4d4; margin: 16pt 0;" />
             <p style="font-size: 11pt; line-height: 1.8; color: #222;">
-              This official corporate appointment document is registered under the Malaysian Immigration &amp; Student Regulatory Framework. The board confirms that all statutory documentation, identification records, and salary disbursement schedules for the appointed director are authentic.
+              This official corporate appointment document is registered under the Malaysian Immigration &amp; Foreign Worker Regulatory Framework. The board confirms that all statutory documentation, identification records, and salary disbursement schedules for the appointed director are authentic.
             </p>
             <h2 style="color: #2b579a; font-size: 14pt; margin-top: 16pt; margin-bottom: 8pt; font-weight: bold;">
               Key Terms &amp; Conditions
             </h2>
             <ul style="font-size: 11pt; line-height: 1.8; color: #333; margin-left: 20pt;">
-              <li>Appointed pursuant to the Companies Act 2016 and Jim Student Portal Guidelines.</li>
+              <li>Appointed pursuant to the Companies Act 2016 and Jim Foreign Worker Portal Guidelines.</li>
               <li>Director executive payroll and statutory contributions (SOCSO &amp; EPF) are remitted monthly.</li>
               <li>Vehicle allocation and company allowances are authorized by the board of directors.</li>
             </ul>
@@ -136,7 +136,7 @@ export default function WordDocumentEditorModal({
           </p>
           <hr style="border: 0; border-top: 1px solid #d4d4d4; margin: 16pt 0;" />
           <p style="font-size: 11pt; line-height: 1.8; color: #222;">
-            IT WAS RESOLVED THAT the executive director be duly appointed with authorized executive powers to administer student quota applications, corporate bank operations, and statutory compliance submissions.
+            IT WAS RESOLVED THAT the executive director be duly appointed with authorized executive powers to administer foreign worker quota applications, corporate bank operations, and statutory compliance submissions.
           </p>
         `);
       }

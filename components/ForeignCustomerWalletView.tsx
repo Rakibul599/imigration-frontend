@@ -367,7 +367,7 @@ export default function ForeignCustomerWalletView({
         rows.set(key, {
           id: `profit_${key}`,
           customer_id: rec.customer_id,
-          customer_name: cust?.full_name || rec.customer_name || `Student #${key}`,
+          customer_name: cust?.full_name || rec.customer_name || `Customer #${key}`,
           passport_no: cust?.passport_no || rec.passport_no,
           nid_no: cust?.nid_no || rec.nid_no,
           company_id: cust?.company_id || rec.company_id,
@@ -530,7 +530,7 @@ export default function ForeignCustomerWalletView({
       key: 'profit',
       title: 'Total profit amount',
       value: totals.profit,
-      subText: `${profitRows.length} Students • Deposit − Refund − Cost`,
+      subText: `${profitRows.length} Customers • Deposit − Refund − Cost`,
       icon: TrendingUp,
       colorGrad:
         totals.profit < 0
@@ -800,8 +800,8 @@ export default function ForeignCustomerWalletView({
       const balance = getCustomerBalance(r.customer_id);
       const base: Record<string, string | number> = {
         SL: idx + 1,
-        'Student Name': r.customer_name || '—',
-        'Student ID': r.customer_id,
+        'Customer Name': r.customer_name || '—',
+        'Customer ID': r.customer_id,
         'Passport / NID': r.passport_no || r.nid_no || '—',
         'Phone No': getCustomerPhone(r),
         Company: r.company_name || getCompanyName(r.company_id) || '—',
@@ -891,7 +891,7 @@ export default function ForeignCustomerWalletView({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by student name, passport, company, receipt, purpose..."
+            placeholder="Search by worker name, passport, company, receipt, purpose..."
             className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white shadow-2xs"
           />
         </div>
@@ -1019,7 +1019,7 @@ export default function ForeignCustomerWalletView({
             <div className="flex items-center gap-2">
               <DollarSign size={16} className="text-emerald-600" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
-                Student Deposit Records ({activeRecords.length})
+                Customer Deposit Records ({activeRecords.length})
               </h3>
             </div>
             <button
@@ -1037,7 +1037,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1057,7 +1057,7 @@ export default function ForeignCustomerWalletView({
                 {activeRecords.length === 0 ? (
                   <tr>
                     <td colSpan={15} className="py-12 text-center text-slate-400 text-xs">
-                      No student deposit records found matching your filters.
+                      No customer deposit records found matching your filters.
                     </td>
                   </tr>
                 ) : (
@@ -1142,7 +1142,7 @@ export default function ForeignCustomerWalletView({
             <div className="flex items-center gap-2">
               <Target size={16} className="text-blue-600" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
-                Target Amount Ledger &bull; Student Goal Budgets ({activeRecords.length})
+                Target Amount Ledger &bull; Customer Goal Budgets ({activeRecords.length})
               </h3>
             </div>
             <button
@@ -1160,7 +1160,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1252,7 +1252,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1318,7 +1318,7 @@ export default function ForeignCustomerWalletView({
             <div className="flex items-center gap-2">
               <RotateCcw size={16} className="text-purple-600" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
-                Student Refund Records &bull; Reversal Ledger ({activeRecords.length})
+                Customer Refund Records &bull; Reversal Ledger ({activeRecords.length})
               </h3>
             </div>
             <button
@@ -1336,7 +1336,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1352,7 +1352,7 @@ export default function ForeignCustomerWalletView({
                 {activeRecords.length === 0 ? (
                   <tr>
                     <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
-                      No student refund records found matching your filters.
+                      No customer refund records found matching your filters.
                     </td>
                   </tr>
                 ) : (
@@ -1423,7 +1423,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1489,7 +1489,7 @@ export default function ForeignCustomerWalletView({
             <div className="flex items-center gap-2 min-w-0">
               <TrendingUp size={16} className="text-teal-600 shrink-0" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 m-0">
-                Student Profit Breakdown ({activeRecords.length})
+                Customer Profit Breakdown ({activeRecords.length})
               </h3>
             </div>
             <span className="text-[11px] text-slate-500 font-medium">
@@ -1502,7 +1502,7 @@ export default function ForeignCustomerWalletView({
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">SL</th>
-                  <th className="py-3 px-4 min-w-[200px]">Student</th>
+                  <th className="py-3 px-4 min-w-[200px]">Customer / Worker</th>
                   <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                   <th className="py-3 px-4 min-w-[130px]">Phone No</th>
                   <th className="py-3 px-4 min-w-[180px]">Company</th>
@@ -1517,7 +1517,7 @@ export default function ForeignCustomerWalletView({
                 {activeRecords.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
-                      No student profit data found matching your filters.
+                      No customer profit data found matching your filters.
                     </td>
                   </tr>
                 ) : (
@@ -1591,7 +1591,7 @@ export default function ForeignCustomerWalletView({
         <ShieldAlert size={48} className="mx-auto text-amber-500 mb-3" />
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
         <p className="text-xs text-slate-500 mt-2 mb-0">
-          You do not have permission to access the Student Wallet. Please contact your Super Administrator or Student Administrator to grant access.
+          You do not have permission to access the Foreign Customer Wallet. Please contact your Super Administrator or Master Administrator to grant access.
         </p>
       </div>
     );
@@ -1646,7 +1646,7 @@ export default function ForeignCustomerWalletView({
                 </div>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 m-0">
-                    Student Wallet
+                    Foreign Customer Wallet
                   </h1>
                   <p className="text-xs text-slate-500 m-0 mt-0.5">
                     Centralized financial repository &bull; Single click updates table below &bull; Double click opens dedicated page.
@@ -1707,7 +1707,7 @@ export default function ForeignCustomerWalletView({
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-700 m-0">
-                  Student Wallet Passes (Click to filter list &bull; Double click to expand)
+                  Foreign Customer Wallet Passes (Click to filter list &bull; Double click to expand)
                 </h2>
               </div>
               <span className="text-[11px] text-slate-500 font-medium">
@@ -1747,7 +1747,7 @@ export default function ForeignCustomerWalletView({
                         </div>
                         <div>
                           <div className="text-[10px] uppercase tracking-wider text-blue-100/90 font-bold">
-                            Student wallet
+                            Foreign customer wallet
                           </div>
                           <div className="text-xs font-semibold text-white tracking-wide capitalize truncate">
                             {c.title}
@@ -1961,7 +1961,7 @@ export default function ForeignCustomerWalletView({
 
               <div className="bg-slate-50 rounded-xl p-3.5 space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Student:</span>
+                  <span className="text-slate-500">Customer:</span>
                   <span className="font-bold text-slate-800">{previewReceipt.customer_name}</span>
                 </div>
                 <div className="flex justify-between">

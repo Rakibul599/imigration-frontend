@@ -67,18 +67,18 @@ export default function AdminWorkingAgreementsManagement({
   const [previewEmployee, setPreviewEmployee] = useState<EmployeeItem | null>(null);
   const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
   // Navigation path helpers
-  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/studentadmin');
+  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
   const access = useEmployeePanelAccess('agreement', portalType === 'employee');
   const newAgreementUrl = portalType === 'employee'
     ? '/employee/working-agreement/new'
     : portalType === 'masteradmin'
-    ? '/studentadmin/employees/working-agreement/new'
+    ? '/masteradmin/employees/working-agreement/new'
     : isDedicatedSuperadmin
     ? '/employees/working-agreement/new'
-    : '/studentadmin/employees/working-agreement/new';
+    : '/superadmin/employees/working-agreement/new';
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -541,7 +541,7 @@ export default function AdminWorkingAgreementsManagement({
                     4. Confidentiality &amp; Non-Disclosure
                   </h4>
                   <p className="text-slate-700 m-0">
-                    The Employee acknowledges that during employment they will have access to confidential proprietary trade secrets, student records, financial figures, and technical software algorithms. The Employee covenants not to disclose, duplicate, or misuse any such confidential information during or subsequent to their employment.
+                    The Employee acknowledges that during employment they will have access to confidential proprietary trade secrets, customer records, financial figures, and technical software algorithms. The Employee covenants not to disclose, duplicate, or misuse any such confidential information during or subsequent to their employment.
                   </p>
                 </div>
 

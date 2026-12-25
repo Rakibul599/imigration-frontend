@@ -49,9 +49,9 @@ export const PANEL_ACTION_LABELS: Record<PanelAction, string> = {
 export const EMPLOYEE_PANEL_SECTIONS: EmployeePanelSection[] = [
   {
     key: 'add_customer',
-    label: 'Add Student',
-    description: 'Register new students',
-    href: '/employee/students/create',
+    label: 'Add Foreign Customer',
+    description: 'Register new foreign customers',
+    href: '/employee/customers/create',
     actions: ['view', 'create'],
   },
   {
@@ -70,30 +70,30 @@ export const EMPLOYEE_PANEL_SECTIONS: EmployeePanelSection[] = [
   },
   {
     key: 'deposit',
-    label: 'Student Deposit',
-    description: 'Record student deposit amounts',
-    href: '/employee/students/deposit-amount',
+    label: 'Customer Deposit',
+    description: 'Record customer deposit amounts',
+    href: '/employee/customers/deposit-amount',
     actions: ['view', 'create', 'edit'],
   },
   {
     key: 'cost',
-    label: 'Student Cost Amount',
-    description: 'Record costs against students',
-    href: '/employee/students/company-cost',
+    label: 'Customer Cost Amount',
+    description: 'Record costs against customers',
+    href: '/employee/customers/company-cost',
     actions: ['view', 'create', 'edit', 'delete'],
   },
   {
     key: 'refund',
-    label: 'Student Refund Amount',
-    description: 'Issue and manage student refunds',
-    href: '/employee/students/refund-amount',
+    label: 'Customer Refund Amount',
+    description: 'Issue and manage customer refunds',
+    href: '/employee/customers/refund-amount',
     actions: ['view', 'create', 'edit', 'delete'],
   },
   {
     key: 'documents',
     label: 'Upload Document',
-    description: 'Upload and download student documents',
-    href: '/employee/students/documents',
+    description: 'Upload and download customer documents',
+    href: '/employee/customers/documents',
     actions: ['view', 'create'],
   },
   {
@@ -194,13 +194,13 @@ export function getEmployeePanelAccess(
 
 /** Which section a URL inside /employee belongs to (null = always allowed). */
 export function getPanelSectionForPath(pathname: string): EmployeePanelSectionKey | null {
-  if (pathname.startsWith('/employee/students/create')) return 'add_customer';
+  if (pathname.startsWith('/employee/customers/create')) return 'add_customer';
   if (pathname.startsWith('/employee/programs')) return 'programs';
   if (pathname.startsWith('/employee/companies/sectors')) return 'sectors';
-  if (pathname.startsWith('/employee/students/deposit-amount')) return 'deposit';
-  if (pathname.startsWith('/employee/students/company-cost')) return 'cost';
-  if (pathname.startsWith('/employee/students/refund-amount')) return 'refund';
-  if (pathname.startsWith('/employee/students/documents')) return 'documents';
+  if (pathname.startsWith('/employee/customers/deposit-amount')) return 'deposit';
+  if (pathname.startsWith('/employee/customers/company-cost')) return 'cost';
+  if (pathname.startsWith('/employee/customers/refund-amount')) return 'refund';
+  if (pathname.startsWith('/employee/customers/documents')) return 'documents';
   if (pathname.startsWith('/employee/working-agreement')) return 'agreement';
   if (pathname.startsWith('/employee/attendance') || pathname.startsWith('/employee/wallet')) return 'attendance';
   return null;
@@ -210,7 +210,7 @@ export function getPanelSectionForPath(pathname: string): EmployeePanelSectionKe
 export function getPanelActionForPath(pathname: string): PanelAction {
   if (pathname.includes('/edit')) return 'edit';
   if (
-    pathname.startsWith('/employee/students/create') ||
+    pathname.startsWith('/employee/customers/create') ||
     pathname.includes('/programs/create') ||
     pathname.includes('/documents/add')
   ) {

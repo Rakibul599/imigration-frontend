@@ -199,9 +199,9 @@ function CustomerSelect2({
               <Users size={14} />
             </div>
             <div className="truncate text-left">
-              <span className="font-extrabold text-blue-900">All Students</span>
+              <span className="font-extrabold text-blue-900">All Customers</span>
               <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-[10px] text-blue-800 font-bold">
-                {customers.length} students • {totalDocsCount} docs
+                {customers.length} workers • {totalDocsCount} docs
               </span>
             </div>
           </div>
@@ -233,7 +233,7 @@ function CustomerSelect2({
             </div>
           </div>
         ) : (
-          <span className="text-slate-400 font-normal">-- Select Student --</span>
+          <span className="text-slate-400 font-normal">-- Select Customer --</span>
         )}
         <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" />
       </div>
@@ -249,7 +249,7 @@ function CustomerSelect2({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by student name, passport, country..."
+              placeholder="Search by worker name, passport, country..."
               className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
             />
             {searchTerm && (
@@ -286,13 +286,13 @@ function CustomerSelect2({
                   <Users size={15} />
                 </div>
                 <div>
-                  <div className="text-xs leading-tight">All Students</div>
+                  <div className="text-xs leading-tight">All Customers</div>
                   <div
                     className={`text-[10px] ${
                       selectedCustomerId === 'ALL' ? 'text-blue-100' : 'text-slate-500'
                     }`}
                   >
-                    View all students &amp; documents of {customers.length} employees
+                    View all workers &amp; documents of {customers.length} employees
                   </div>
                 </div>
               </div>
@@ -303,7 +303,7 @@ function CustomerSelect2({
                     : 'bg-blue-100 text-blue-800'
                 }`}
               >
-                {customers.length} Students
+                {customers.length} Workers
               </span>
             </div>
           </div>
@@ -312,7 +312,7 @@ function CustomerSelect2({
           <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 text-xs p-1">
             {filteredCustomers.length === 0 ? (
               <div className="p-4 text-center text-slate-400 text-xs italic">
-                No matching student found
+                No matching worker found
               </div>
             ) : (
               filteredCustomers.map((cust) => {
@@ -635,7 +635,7 @@ function DocumentDownloadContent() {
     setIsAuthChecking(false);
 
     if (user && user.role === 'Employee' && (user.id || user.employee_code)) {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
       fetch(`${apiBase}/employees/${user.id || user.employee_code}`, {
         headers: { Accept: 'application/json' },
       })
@@ -795,7 +795,7 @@ function DocumentDownloadContent() {
           setCompanyCustomers(filtered);
         }
       } catch (err) {
-        console.error('Error fetching students:', err);
+        console.error('Error fetching customers:', err);
       } finally {
         if (!isCancelled) setLoadingCustomers(false);
       }
@@ -978,7 +978,7 @@ function DocumentDownloadContent() {
             profilePic: cust.profile_pic,
             workingSector: cust.working_sector || activeCompany.sector,
             documentName: doc.name || `Uploaded Document #${idx + 1}`,
-            documentCategory: doc.service_name || (activeService ? activeService.title : 'Student Clearance'),
+            documentCategory: doc.service_name || (activeService ? activeService.title : 'Worker Clearance'),
             documentUrl: doc.url ? getFileUrl(doc.url) : '',
             documentType: doc.type || 'file',
             documentSize: doc.size || 'Attached File',
@@ -1092,7 +1092,7 @@ function DocumentDownloadContent() {
           value: comp.id,
           label: comp.name,
           subLabel: comp.sector || comp.roc,
-          badge: comp.totalWorkers ? `${comp.totalWorkers.toLocaleString()} students` : undefined,
+          badge: comp.totalWorkers ? `${comp.totalWorkers.toLocaleString()} workers` : undefined,
         });
       });
 
@@ -1304,7 +1304,7 @@ function DocumentDownloadContent() {
           )}`
         : '');
 
-    return `🏛️ *JABATAN IMIGRESEN MALAYSIA (JIM)*\n━━━━━━━━━━━━━━━━━━━━━━━━\n📄 *Document:* ${activeShareDoc.documentName}\n👤 *Student:* ${activeShareDoc.customerName}\n🛂 *Passport:* ${activeShareDoc.passportNo}\n🌍 *Nationality:* ${activeShareDoc.country}\n📋 *Ref No:* ${activeShareDoc.referenceNo}\n🏢 *Employer:* ${activeCompany.name} (${activeCompany.roc})\n📅 *Issued:* ${activeShareDoc.issueDate || 'N/A'} | *Expires:* ${activeShareDoc.expireDate || 'Permanent'}\n✅ *Status:* APPROVED & VERIFIED\n\n🔗 *Document Link:* ${fileLink}\n━━━━━━━━━━━━━━━━━━━━━━━━\n_Official Employer Services Portal_`;
+    return `🏛️ *JABATAN IMIGRESEN MALAYSIA (JIM)*\n━━━━━━━━━━━━━━━━━━━━━━━━\n📄 *Document:* ${activeShareDoc.documentName}\n👤 *Worker:* ${activeShareDoc.customerName}\n🛂 *Passport:* ${activeShareDoc.passportNo}\n🌍 *Nationality:* ${activeShareDoc.country}\n📋 *Ref No:* ${activeShareDoc.referenceNo}\n🏢 *Employer:* ${activeCompany.name} (${activeCompany.roc})\n📅 *Issued:* ${activeShareDoc.issueDate || 'N/A'} | *Expires:* ${activeShareDoc.expireDate || 'Permanent'}\n✅ *Status:* APPROVED & VERIFIED\n\n🔗 *Document Link:* ${fileLink}\n━━━━━━━━━━━━━━━━━━━━━━━━\n_Official Employer Services Portal_`;
   }, [activeShareDoc, activeCompany]);
 
   const handleWhatsAppSend = () => {
@@ -1531,7 +1531,7 @@ function DocumentDownloadContent() {
                   </div>
                   <div>
                     <div className="text-[11px] font-bold text-slate-500">
-                      Total Students
+                      Total Workers
                     </div>
                     <div className="text-lg font-black text-slate-900 leading-tight">
                       {companyCustomers.length}
@@ -1726,7 +1726,7 @@ function DocumentDownloadContent() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                       <Users size={14} className="text-blue-600" />
-                      <span>Select Student</span>
+                      <span>Select Customer</span>
                     </label>
                     <CustomerSelect2
                       customers={filteredCompanyCustomers}
@@ -1907,8 +1907,8 @@ function DocumentDownloadContent() {
                   <div className="flex items-center gap-2 text-xs">
                     <span className="bg-white/15 px-3 py-1 rounded-lg font-semibold text-white/90">
                       {selectedCustomerId === 'ALL'
-                        ? 'All Students Selected'
-                        : `${companyCustomers.find((c) => c.id === selectedCustomerId)?.full_name || 'Student'} Selected`}
+                        ? 'All Workers Selected'
+                        : `${companyCustomers.find((c) => c.id === selectedCustomerId)?.full_name || 'Worker'} Selected`}
                     </span>
                   </div>
                 </div>
@@ -1924,7 +1924,7 @@ function DocumentDownloadContent() {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search document name, student name, passport, category..."
+                      placeholder="Search document name, worker name, passport, category..."
                       className="w-full min-h-[38px] pl-9 pr-8 py-2 bg-white border border-slate-300 hover:border-blue-500 focus:border-blue-600 focus:bg-white rounded-xl text-xs font-medium text-slate-800 outline-none transition-all shadow-2xs"
                     />
                     {searchQuery && (
@@ -1965,7 +1965,7 @@ function DocumentDownloadContent() {
                           #
                         </th>
                         <th className="py-3 px-4 min-w-[270px] border-r border-blue-800/60 whitespace-nowrap">
-                          Student Name
+                          Customer / Worker Name
                         </th>
                         <th className="py-3 px-4 min-w-[290px] border-r border-blue-800/60 whitespace-nowrap">
                           Document Name &amp; Format
@@ -2008,16 +2008,16 @@ function DocumentDownloadContent() {
                               </h4>
                               <p className="text-xs text-slate-400 m-0">
                                 {activeService
-                                  ? `No uploaded documents have been tagged with "${activeService.title}" for ${activeCompany.name}. To attach files, edit or register a student and select this service card tag.`
-                                  : 'No document matched your selected student, document type, validity filter, or search query.'}
+                                  ? `No uploaded documents have been tagged with "${activeService.title}" for ${activeCompany.name}. To attach files, edit or register a customer and select this service card tag.`
+                                  : 'No document matched your selected customer, document type, validity filter, or search query.'}
                               </p>
                               <div className="mt-2 flex items-center gap-2">
                                 <Link
-                                  href={`/students?company=${encodeURIComponent(activeCompany.id)}`}
+                                  href={`/customers?company=${encodeURIComponent(activeCompany.id)}`}
                                   className="px-4 py-2 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white font-bold text-xs transition-colors shadow-xs no-underline inline-flex items-center gap-1.5"
                                 >
                                   <Users size={14} />
-                                  <span>Manage Students</span>
+                                  <span>Manage Customers</span>
                                 </Link>
                                 <button
                                   type="button"
@@ -2231,7 +2231,7 @@ function DocumentDownloadContent() {
             </div>
 
             <p className="text-xs text-slate-500 mt-3 mb-4 leading-relaxed">
-              Share <strong>{activeShareDoc.documentName}</strong> for student{' '}
+              Share <strong>{activeShareDoc.documentName}</strong> for worker{' '}
               <strong>{activeShareDoc.customerName}</strong> via WhatsApp, native mobile apps, or copy verification summary.
             </p>
 
@@ -2249,7 +2249,7 @@ function DocumentDownloadContent() {
                   <div className="text-left">
                     <div className="leading-tight">Share to WhatsApp</div>
                     <div className="text-[10px] text-white/80 font-normal">
-                      Send directly to student, employer, or agency chat
+                      Send directly to worker, employer, or agency chat
                     </div>
                   </div>
                 </div>
@@ -2291,7 +2291,7 @@ function DocumentDownloadContent() {
                       {copyFeedback ? 'Copied to Clipboard!' : 'Copy Verification Summary'}
                     </div>
                     <div className="text-[10px] text-slate-500 font-normal">
-                      Includes student, passport &amp; verification details
+                      Includes worker, passport &amp; verification details
                     </div>
                   </div>
                 </div>

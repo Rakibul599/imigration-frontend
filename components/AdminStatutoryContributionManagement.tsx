@@ -135,7 +135,7 @@ export default function AdminStatutoryContributionManagement({
   });
   const [formNotes, setFormNotes] = useState<string>('');
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
   // Helper to get employee basic salary from Employee Management
   const getEmployeeSalaryFromManagement = useCallback((empId: number): number => {
@@ -296,7 +296,7 @@ export default function AdminStatutoryContributionManagement({
         value: c.id,
         label: c.name,
         subLabel: c.roc ? `ROC: ${c.roc}` : undefined,
-        badge: c.totalWorkers ? `${c.totalWorkers} Students` : undefined,
+        badge: c.totalWorkers ? `${c.totalWorkers} Workers` : undefined,
       })),
     ];
   }, [companies]);
@@ -306,7 +306,7 @@ export default function AdminStatutoryContributionManagement({
       value: c.id,
       label: c.name,
       subLabel: c.roc ? `ROC: ${c.roc}` : undefined,
-      badge: c.totalWorkers ? `${c.totalWorkers} Students` : undefined,
+      badge: c.totalWorkers ? `${c.totalWorkers} Workers` : undefined,
     }));
   }, [companies]);
 
@@ -659,7 +659,7 @@ export default function AdminStatutoryContributionManagement({
               <div style="color: #64748b; font-size: 10px; font-weight: 500;">${rec.employee_role || 'Staff Member'}</div>
             </div>
             <div class="emp-pic-wrap">
-              <img src="${employeeAvatar}" class="emp-pic" alt="Employee Avatar" onerror="this.src='/images/student.svg';" />
+              <img src="${employeeAvatar}" class="emp-pic" alt="Employee Avatar" onerror="this.src='/images/customer.svg';" />
             </div>
           </div>
         </td>
@@ -918,7 +918,7 @@ Generated Date:          ${new Date().toLocaleString()}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-1">
-            <Link href={portalType === 'masteradmin' ? '/studentadmin' : '/'} className="hover:text-slate-800 transition-colors">
+            <Link href={portalType === 'masteradmin' ? '/masteradmin' : '/'} className="hover:text-slate-800 transition-colors">
               Dashboard
             </Link>
             <span>/</span>

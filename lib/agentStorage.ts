@@ -18,7 +18,7 @@ export interface AgentRecord {
 }
 
 const LOCAL_STORAGE_KEY = 'agency_agents_cache';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
 
 /**
  * Fetch all agents from backend API, fallback to localStorage.

@@ -113,7 +113,7 @@ export function getBackendApiUrl(): string {
   if (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_BACKEND_API_URL) {
     return process.env.NEXT_PUBLIC_BACKEND_API_URL;
   }
-  return 'http://127.0.0.1:8000/api/student';
+  return 'http://127.0.0.1:8000/api';
 }
 
 /**
@@ -299,7 +299,7 @@ export function setMasterAdminUser(user: AuthUser, token?: string): void {
     // Also sync portal session for cross-component access
     setCurrentUser(user, token);
   } catch (err) {
-    console.error('Failed to set Student Admin session', err);
+    console.error('Failed to set Master Admin session', err);
   }
 }
 
@@ -314,7 +314,7 @@ export function logoutMasterAdmin(): void {
     localStorage.removeItem('masterAdminToken');
     logoutUser();
   } catch (err) {
-    console.error('Failed to logout Student Admin', err);
+    console.error('Failed to logout Master Admin', err);
   }
 }
 
@@ -351,9 +351,9 @@ export function getUserPanelInfo(): {
   if (current?.role === 'Customer' || current?.role === 'Worker') {
     return {
       hasPanel: true,
-      panelUrl: '/student/panel',
-      panelLabel: 'Student Panel',
-      panelBadge: 'Student Panel',
+      panelUrl: '/customer/panel',
+      panelLabel: 'Worker Panel',
+      panelBadge: 'Worker Panel',
       roleType: 'User',
     };
   }
@@ -382,9 +382,9 @@ export function getUserPanelInfo(): {
   if (isMasterUser) {
     return {
       hasPanel: true,
-      panelUrl: '/studentadmin',
+      panelUrl: '/masteradmin',
       panelLabel: 'Your Panel',
-      panelBadge: 'Student Admin',
+      panelBadge: 'Master Admin',
       roleType: 'MasterAdmin',
     };
   }
@@ -399,7 +399,7 @@ export function getUserPanelInfo(): {
     const superUrl =
       typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SUPERADMIN_URL
         ? process.env.NEXT_PUBLIC_SUPERADMIN_URL
-        : '/studentadmin';
+        : '/superadmin';
     return {
       hasPanel: true,
       panelUrl: superUrl,
@@ -452,7 +452,7 @@ export async function authenticateMasterAdmin(
     if (!res.ok || !data.success) {
       return {
         success: false,
-        message: data.message || 'Student Admin authentication failed.',
+        message: data.message || 'Master Admin authentication failed.',
       };
     }
     const userRole = data.user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'MasterAdmin';
@@ -488,7 +488,7 @@ export async function authenticateMasterAdmin(
       token: data.token,
     };
   } catch (err) {
-    console.error('Student admin auth error:', err);
+    console.error('Master admin auth error:', err);
 
     // Offline fallback for Super Admin logging into Master Admin
     const cleanUser = username.trim().toLowerCase();
@@ -516,7 +516,7 @@ export async function authenticateMasterAdmin(
       setMasterAdminUser(superAdminUser, 'superadmin_token_offline');
       return {
         success: true,
-        message: 'Super Administrator authenticated via Student Admin portal.',
+        message: 'Super Administrator authenticated via Master Admin portal.',
         user: superAdminUser,
         token: 'superadmin_token_offline',
       };
@@ -541,7 +541,7 @@ export async function authenticateMasterAdmin(
       setMasterAdminUser(demoMasterAdmin);
       return {
         success: true,
-        message: 'Student Admin authenticated (offline fallback).',
+        message: 'Master Admin authenticated (offline fallback).',
         user: demoMasterAdmin,
       };
     }
@@ -799,7 +799,7 @@ export async function authenticateEmployee(
       setMasterAdminUser(demoMasterAdmin);
       return {
         success: true,
-        message: 'Student Administrator authenticated successfully.',
+        message: 'Master Administrator authenticated successfully.',
         user: demoMasterAdmin,
       };
     }

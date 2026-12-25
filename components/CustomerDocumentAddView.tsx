@@ -256,7 +256,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs max-w-lg mx-auto my-12">
         <h2 className="text-base font-bold text-slate-800 m-0">Access Restricted</h2>
-        <p className="text-xs text-slate-500 mt-2 mb-0">You do not have permission to upload student documents.</p>
+        <p className="text-xs text-slate-500 mt-2 mb-0">You do not have permission to upload customer documents.</p>
       </div>
     );
   }
@@ -286,7 +286,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
             <Upload size={20} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 m-0">Add Student Documents</h1>
+            <h1 className="text-xl font-black text-slate-900 m-0">Add Customer Documents</h1>
             <p className="text-xs text-slate-500 m-0 mt-0.5">
               Add documents one by one, then upload them. Existing documents are kept.
             </p>
@@ -304,11 +304,11 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
       {isLoading ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500">
           <Loader2 size={20} className="mx-auto mb-2 animate-spin text-[#0b4da2]" />
-          Loading student...
+          Loading customer...
         </div>
       ) : !customer || !hasAccess ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500">
-          {customer ? 'You do not have access to this student.' : 'Student not found. Go back and select a student first.'}
+          {customer ? 'You do not have access to this customer.' : 'Customer not found. Go back and select a customer first.'}
         </div>
       ) : (
         <>
@@ -329,7 +329,7 @@ export default function CustomerDocumentAddView({ portalType, documentsPageRoute
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Student</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Customer / Worker</div>
               <div className="text-base font-black text-slate-900">{customer.full_name}</div>
               <div className="text-[11px] font-mono text-slate-600">
                 Passport: {customer.passport_no || 'N/A'} &bull; NID: {customer.nid_no || 'N/A'}
