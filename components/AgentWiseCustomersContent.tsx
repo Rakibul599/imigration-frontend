@@ -211,7 +211,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
       setNotification({ type: 'success', message: 'Data refreshed successfully!' });
       setTimeout(() => setNotification(null), 3000);
     } catch {
-      setNotification({ type: 'error', message: 'Failed to refresh customer records.' });
+      setNotification({ type: 'error', message: 'Failed to refresh student records.' });
     } finally {
       setLoading(false);
     }
@@ -397,17 +397,17 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
 
   const viewBaseUrl =
     portalType === 'masteradmin'
-      ? '/masteradmin/customers/create'
+      ? '/studentadmin/students/create'
       : portalType === 'frontend_superadmin'
-        ? '/superadmin/customers/create'
-        : '/customers/create';
+        ? '/studentadmin/students/create'
+        : '/students/create';
 
   const statementBaseUrl =
     portalType === 'masteradmin'
-      ? '/masteradmin/customers/statement'
+      ? '/studentadmin/students/statement'
       : portalType === 'frontend_superadmin'
-        ? '/superadmin/customers/statement'
-        : '/customers/statement';
+        ? '/studentadmin/students/statement'
+        : '/students/statement';
 
   return (
     <div className="space-y-6 pb-16 max-w-7xl mx-auto">
@@ -423,7 +423,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           </Link>
           <span className="text-slate-300">•</span>
           <span className="text-xs text-[#0b4da2] font-bold">
-            Agent Wise Customers
+            Agent Wise Students
           </span>
         </div>
 
@@ -628,7 +628,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
             <span>Company &amp; Agent Dossier Link</span>
           </div>
           <span className="text-[11px] font-mono text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-semibold">
-            {financialSummary.totalCustomers} Assigned Workers
+            {financialSummary.totalCustomers} Assigned Students
           </span>
         </div>
 
@@ -720,7 +720,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Total active customer
+                Total active student
               </span>
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <UserCheck size={20} />
@@ -731,7 +731,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 {statusCounts.active}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Active foreign workers
+                Active students
               </div>
             </div>
           </div>
@@ -744,7 +744,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Inactive customer
+                Inactive student
               </span>
               <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
                 <UserX size={20} />
@@ -755,7 +755,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 {statusCounts.inactive}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Deactivated / expired workers
+                Deactivated / expired students
               </div>
             </div>
           </div>
@@ -768,7 +768,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Runway customer
+                Runway student
               </span>
               <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <UserMinus size={20} />
@@ -779,7 +779,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 {statusCounts.runaway}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Reported runaway workers
+                Reported runaway students
               </div>
             </div>
           </div>
@@ -792,7 +792,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Blacklist customer
+                Blacklist student
               </span>
               <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center">
                 <ShieldAlert size={20} />
@@ -803,7 +803,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 {statusCounts.blacklist}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Flagged / blacklisted workers
+                Flagged / blacklisted students
               </div>
             </div>
           </div>
@@ -854,7 +854,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 RM {financialSummary.totalDeposit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                Collected customer deposits
+                Collected student deposits
               </div>
             </div>
           </div>
@@ -939,10 +939,10 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
         <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/50">
           <div>
             <h3 className="text-sm font-black text-slate-900 m-0">
-              Customer Directory — {selectedAgent ? selectedAgent.name : 'All Agents'} ({selectedCompany ? selectedCompany.name : 'All Employers'})
+              Student Directory — {selectedAgent ? selectedAgent.name : 'All Agents'} ({selectedCompany ? selectedCompany.name : 'All Employers'})
             </h3>
             <p className="text-xs text-slate-500 mt-0.5 m-0">
-              Showing {displayTableCustomers.length} of {agentWiseCustomers.length} worker dossiers
+              Showing {displayTableCustomers.length} of {agentWiseCustomers.length} student dossiers
             </p>
           </div>
 
@@ -989,7 +989,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
             <thead>
               <tr className="bg-slate-100/80 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
                 <th className="py-3 px-4 text-center w-12">#</th>
-                <th className="py-3 px-4">Customer / Worker</th>
+                <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Passport &amp; NID</th>
                 <th className="py-3 px-4">Contact</th>
                 <th className="py-3 px-4">Employer / Company</th>
@@ -1005,7 +1005,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-slate-400">
                     <RefreshCw size={24} className="mx-auto text-blue-500 animate-spin mb-2" />
-                    <span>Loading customer records...</span>
+                    <span>Loading student records...</span>
                   </td>
                 </tr>
               ) : displayTableCustomers.length === 0 ? (
@@ -1013,12 +1013,12 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                   <td colSpan={10} className="py-12 text-center text-slate-400">
                     <Users size={36} className="mx-auto text-slate-300 mb-2" />
                     <p className="text-sm font-semibold text-slate-600 m-0">
-                      No Customers Found
+                      No Students Found
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
                       {searchTerm || statusFilter !== 'ALL'
-                        ? 'No workers match the specified filters.'
-                        : 'No workers have been registered under this agent and employer combination yet.'}
+                        ? 'No students match the specified filters.'
+                        : 'No students have been registered under this agent and employer combination yet.'}
                     </p>
                   </td>
                 </tr>
@@ -1152,7 +1152,7 @@ export default function AgentWiseCustomersContent({ portalType, backUrl }: Agent
                           <Link
                             href={`${viewBaseUrl}?id=${cust.id}`}
                             className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 text-slate-600 hover:text-[#0b4da2] transition-colors"
-                            title="Edit / View Worker Profile"
+                            title="Edit / View Student Profile"
                           >
                             <Eye size={13} />
                           </Link>

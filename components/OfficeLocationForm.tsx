@@ -222,7 +222,7 @@ export default function OfficeLocationForm({
         await createOfficeLocation(payload);
       }
 
-      router.push('/superadmin/attendance/settings?tab=geofence');
+      router.push('/studentadmin/attendance/settings?tab=geofence');
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to save office location.');
     } finally {
@@ -251,7 +251,7 @@ export default function OfficeLocationForm({
           <div>
             <div className="flex items-center gap-2 mb-2">
               <Link
-                href="/superadmin/attendance/settings?tab=geofence"
+                href="/studentadmin/attendance/settings?tab=geofence"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0b4da2] transition-colors no-underline"
               >
                 <ArrowLeft size={14} />
@@ -277,7 +277,7 @@ export default function OfficeLocationForm({
 
           <div className="flex items-center gap-2.5 self-start sm:self-center">
             <Link
-              href="/superadmin/attendance/settings?tab=geofence"
+              href="/studentadmin/attendance/settings?tab=geofence"
               className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-2xs no-underline inline-flex items-center gap-1.5"
             >
               <ArrowLeft size={14} />

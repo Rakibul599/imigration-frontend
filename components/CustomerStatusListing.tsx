@@ -80,9 +80,9 @@ const STATUS_METADATA: Record<
   }
 > = {
   all: {
-    title: 'All Customers Registry',
-    badge: 'Complete Foreign Worker Directory',
-    subtitle: 'Every registered foreign worker across all statuses, programs, sectors and employer companies.',
+    title: 'All Students Registry',
+    badge: 'Complete Student Directory',
+    subtitle: 'Every registered student across all statuses, programs, sectors and employer companies.',
     headerGradient: 'from-[#0b2f6b] via-[#0b4da2] to-[#1d6fd8]',
     badgeBg: 'bg-sky-400/20',
     badgeColor: 'text-sky-200 border-sky-300/30',
@@ -90,9 +90,9 @@ const STATUS_METADATA: Record<
     accentColor: 'text-[#0b4da2]',
   },
   active: {
-    title: 'Active Customers Registry',
-    badge: 'Authorized & Active Worker Permits',
-    subtitle: 'Authorized foreign workers with active permits, valid visas, and verified employer sponsorship.',
+    title: 'Active Students Registry',
+    badge: 'Authorized & Active Student Permits',
+    subtitle: 'Authorized students with active permits, valid visas, and verified employer sponsorship.',
     headerGradient: 'from-[#064e3b] via-[#047857] to-[#059669]',
     badgeBg: 'bg-emerald-400/20',
     badgeColor: 'text-emerald-300 border-emerald-400/30',
@@ -100,9 +100,9 @@ const STATUS_METADATA: Record<
     accentColor: 'text-emerald-600',
   },
   inactive: {
-    title: 'Inactive Customers Registry',
+    title: 'Inactive Students Registry',
     badge: 'Suspended & Inactive Records',
-    subtitle: 'Suspended, expired, or non-active worker permits and pending foreign dossiers.',
+    subtitle: 'Suspended, expired, or non-active student permits and pending foreign dossiers.',
     headerGradient: 'from-[#881337] via-[#9f1239] to-[#be123c]',
     badgeBg: 'bg-rose-400/20',
     badgeColor: 'text-rose-300 border-rose-400/30',
@@ -110,9 +110,9 @@ const STATUS_METADATA: Record<
     accentColor: 'text-rose-600',
   },
   runaway: {
-    title: 'Runaway Customers & Workers',
+    title: 'Runaway Students',
     badge: 'Runaway & Absentee Alert Registry',
-    subtitle: 'Reported runaway foreign workers, unauthorized absentees, and JIM immigration notification tracking.',
+    subtitle: 'Reported runaway students, unauthorized absentees, and JIM immigration notification tracking.',
     headerGradient: 'from-[#7c2d12] via-[#9a3412] to-[#c2410c]',
     badgeBg: 'bg-orange-400/20',
     badgeColor: 'text-orange-300 border-orange-400/30',
@@ -120,9 +120,9 @@ const STATUS_METADATA: Record<
     accentColor: 'text-orange-600',
   },
   blacklist: {
-    title: 'Black List Customers Registry',
+    title: 'Black List Students Registry',
     badge: 'Blacklisted & Barred Registry',
-    subtitle: 'Barred candidates, foreign workers with immigration violations, security flags, or blacklist sanctions.',
+    subtitle: 'Barred candidates, students with immigration violations, security flags, or blacklist sanctions.',
     headerGradient: 'from-[#0f172a] via-[#1e293b] to-[#334155]',
     badgeBg: 'bg-rose-500/20',
     badgeColor: 'text-rose-300 border-rose-400/30',
@@ -134,7 +134,7 @@ const STATUS_METADATA: Record<
 export default function CustomerStatusListing({
   status,
   portalType = 'superadmin',
-  baseRoute = '/customers',
+  baseRoute = '/students',
 }: CustomerStatusListingProps) {
   const meta = STATUS_METADATA[status] || STATUS_METADATA.active;
   const StatusIcon = meta.icon;
@@ -256,7 +256,7 @@ export default function CustomerStatusListing({
 
     const customersRequest = fetchCustomers()
       .then((custList) => setAllCustomers(custList))
-      .catch((err) => console.error(`Failed to load ${status} customers:`, err));
+      .catch((err) => console.error(`Failed to load ${status} students:`, err));
 
     fetchCompaniesFromBackend()
       .catch(() => getStoredCompanies())
@@ -281,9 +281,9 @@ export default function CustomerStatusListing({
       await deleteCustomer(id);
       setAllCustomers((prev) => prev.filter((c) => c.id !== id));
       setDeleteConfirmId(null);
-      showToast('info', 'Customer record deleted successfully.');
+      showToast('info', 'Student record deleted successfully.');
     } catch {
-      showToast('error', 'Failed to delete customer record.');
+      showToast('error', 'Failed to delete student record.');
     }
   };
 
@@ -414,7 +414,7 @@ export default function CustomerStatusListing({
     if (!statusModalCustomer) return;
     setIsSavingStatus(true);
 
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
     const payload: {
       status?: string;
       status_scheduled_date?: string | null;
@@ -450,12 +450,12 @@ export default function CustomerStatusListing({
         showToast(
           'success',
           modalMode === 'instant'
-            ? `Customer status updated to ${modalInstantStatus.toUpperCase()}.`
+            ? `Student status updated to ${modalInstantStatus.toUpperCase()}.`
             : `Status transition scheduled for ${modalScheduledDate} (${modalScheduledAction.toUpperCase()}).`
         );
         setStatusModalCustomer(null);
       } else {
-        showToast('error', 'Failed to update customer status.');
+        showToast('error', 'Failed to update student status.');
       }
     } catch {
       showToast('error', 'Server error updating status.');
@@ -467,7 +467,7 @@ export default function CustomerStatusListing({
   const handleClearSchedule = async () => {
     if (!statusModalCustomer) return;
     setIsSavingStatus(true);
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
     try {
       const payload = {
         status_scheduled_date: null,
@@ -603,7 +603,7 @@ export default function CustomerStatusListing({
   const handleExportExcel = () => {
     setIsExportOpen(false);
     if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
+      alert('No students found to export.');
       return;
     }
 
@@ -611,7 +611,7 @@ export default function CustomerStatusListing({
       const row = getCustomerExportRow(cust, idx);
       return {
         SL: row.sl,
-        'Worker Name': row.name,
+        'Student Name': row.name,
         'Country': row.country,
         'Passport No': row.passport,
         'NID No': row.nid,
@@ -714,7 +714,7 @@ export default function CustomerStatusListing({
     ];
 
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Foreign Customers');
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Students');
     const today = new Date().toISOString().split('T')[0];
     XLSX.writeFile(workbook, `foreign_customers_${status}_${today}.xlsx`);
   };
@@ -722,13 +722,13 @@ export default function CustomerStatusListing({
   const handleExportCSV = () => {
     setIsExportOpen(false);
     if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
+      alert('No students found to export.');
       return;
     }
 
     const headers = [
       'SL',
-      'Worker Name',
+      'Student Name',
       'Country',
       'Passport No',
       'NID No',
@@ -785,7 +785,7 @@ export default function CustomerStatusListing({
   const handleExportPDF = () => {
     setIsExportOpen(false);
     if (!filteredCustomers || filteredCustomers.length === 0) {
-      alert('No customers found to export.');
+      alert('No students found to export.');
       return;
     }
 
@@ -836,7 +836,7 @@ export default function CustomerStatusListing({
       <html>
       <head>
         <meta charset="utf-8" />
-        <title>Foreign Customer (${status.toUpperCase()}) Report - ${today}</title>
+        <title>Student (${status.toUpperCase()}) Report - ${today}</title>
         <style>
           @page {
             size: landscape;
@@ -944,8 +944,8 @@ export default function CustomerStatusListing({
       <body>
         <div class="header">
           <div>
-            <h1 class="title">FOREIGN CUSTOMER (${status.toUpperCase()}) REPORT</h1>
-            <div class="subtitle">Filtered Category: ${status.toUpperCase()} Foreign Workers</div>
+            <h1 class="title">STUDENT (${status.toUpperCase()}) REPORT</h1>
+            <div class="subtitle">Filtered Category: ${status.toUpperCase()} Students</div>
           </div>
           <div class="meta">
             <div><strong>Report Date:</strong> ${today}</div>
@@ -957,7 +957,7 @@ export default function CustomerStatusListing({
           <thead>
             <tr>
               <th style="width: 28px; text-align: center;">SL</th>
-              <th>Worker Name</th>
+              <th>Student Name</th>
               <th>Passport</th>
               <th>NID No</th>
               <th>Employer Company</th>
@@ -974,7 +974,7 @@ export default function CustomerStatusListing({
         </table>
 
         <div class="footer">
-          <span>Generated by Foreign Customer Management System</span>
+          <span>Generated by Student Management System</span>
           <span>Confidential</span>
         </div>
 
@@ -1066,7 +1066,7 @@ export default function CustomerStatusListing({
               className="inline-flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition-all no-underline whitespace-nowrap border border-white/30"
             >
               <LayoutDashboard size={14} />
-              <span>Customer Dashboard</span>
+              <span>Student Dashboard</span>
             </Link>
 
             <Link
@@ -1074,7 +1074,7 @@ export default function CustomerStatusListing({
               className="inline-flex items-center gap-1.5 bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs px-4 py-2 rounded-xl shadow-xs transition-all no-underline whitespace-nowrap"
             >
               <Plus size={15} />
-              <span>Register Customer</span>
+              <span>Register Student</span>
             </Link>
           </div>
         </div>
@@ -1085,7 +1085,7 @@ export default function CustomerStatusListing({
         <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wide">
-              {isAllCustomersView ? 'Total Customers' : `Total ${statusLabel} Customers`}
+              {isAllCustomersView ? 'Total Students' : `Total ${statusLabel} Students`}
             </span>
             <div className={`w-8 h-8 rounded-lg bg-slate-100 ${meta.accentColor} flex items-center justify-center shrink-0`}>
               <StatusIcon size={16} />
@@ -1096,7 +1096,7 @@ export default function CustomerStatusListing({
               {totalInStatus}
             </div>
             <div className="text-[11px] text-slate-400 mt-1 capitalize">
-              {isAllCustomersView ? 'registered foreign workers' : `${status} foreign workers`}
+              {isAllCustomersView ? 'registered students' : `${status} students`}
             </div>
           </div>
         </div>
@@ -1158,7 +1158,7 @@ export default function CustomerStatusListing({
                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200'
             }`}
           >
-            All Customers ({allCustomers.length})
+            All Students ({allCustomers.length})
           </Link>
 
           <Link
@@ -1170,7 +1170,7 @@ export default function CustomerStatusListing({
             }`}
           >
             <span className={`w-2 h-2 rounded-full ${status === 'active' ? 'bg-white' : 'bg-emerald-500'}`} />
-            <span>Active Customers ({allCustomers.filter((c) => c.status === 'active').length})</span>
+            <span>Active Students ({allCustomers.filter((c) => c.status === 'active').length})</span>
           </Link>
 
           <Link
@@ -1182,7 +1182,7 @@ export default function CustomerStatusListing({
             }`}
           >
             <span className={`w-2 h-2 rounded-full ${status === 'inactive' ? 'bg-white' : 'bg-rose-500'}`} />
-            <span>Inactive Customers ({allCustomers.filter((c) => c.status === 'inactive').length})</span>
+            <span>Inactive Students ({allCustomers.filter((c) => c.status === 'inactive').length})</span>
           </Link>
 
           <Link
@@ -1194,7 +1194,7 @@ export default function CustomerStatusListing({
             }`}
           >
             <span className={`w-2 h-2 rounded-full ${status === 'runaway' ? 'bg-white' : 'bg-orange-500'}`} />
-            <span>Runaway Customers ({allCustomers.filter((c) => c.status === 'runaway').length})</span>
+            <span>Runaway Students ({allCustomers.filter((c) => c.status === 'runaway').length})</span>
           </Link>
 
           <Link
@@ -1206,7 +1206,7 @@ export default function CustomerStatusListing({
             }`}
           >
             <span className={`w-2 h-2 rounded-full ${status === 'blacklist' ? 'bg-rose-400' : 'bg-slate-900'}`} />
-            <span>Black List Customers ({allCustomers.filter((c) => c.status === 'blacklist').length})</span>
+            <span>Black List Students ({allCustomers.filter((c) => c.status === 'blacklist').length})</span>
           </Link>
 
           <Link
@@ -1233,7 +1233,7 @@ export default function CustomerStatusListing({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${isAllCustomersView ? '' : `${status} `}workers by name, passport, NID, phone...`}
+              placeholder={`Search ${isAllCustomersView ? '' : `${status} `}students by name, passport, NID, phone...`}
               className="w-full pl-9 pr-4 py-2 bg-slate-50/70 border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-[#0b4da2] focus:bg-white transition-all font-medium"
             />
             {searchQuery && (
@@ -1324,7 +1324,7 @@ export default function CustomerStatusListing({
                 type="button"
                 onClick={() => setIsExportOpen(!isExportOpen)}
                 className="w-full md:w-auto justify-center inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer border border-emerald-700"
-                title="Export Foreign Customer List"
+                title="Export Student List"
               >
                 <Download size={13} className="shrink-0" />
                 <span>Export</span>
@@ -1419,7 +1419,7 @@ export default function CustomerStatusListing({
           <table className="w-full text-left text-xs text-slate-700 border-collapse">
             <thead>
               <tr className="bg-slate-50/80 text-slate-600 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200">
-                <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">Worker Name</th>
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">Student Name</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">Passport</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">NID No</th>
                 <th className="py-3.5 px-4 whitespace-nowrap min-w-[160px]">Employer Company</th>
@@ -1436,7 +1436,7 @@ export default function CustomerStatusListing({
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-slate-500">
                     <RefreshCw size={28} className="mx-auto text-[#0b4da2] mb-2 animate-spin" />
-                    <p className="text-sm font-semibold text-slate-700">Loading customers...</p>
+                    <p className="text-sm font-semibold text-slate-700">Loading students...</p>
                   </td>
                 </tr>
               ) : filteredCustomers.length === 0 ? (
@@ -1444,19 +1444,19 @@ export default function CustomerStatusListing({
                   <td colSpan={10} className="py-12 text-center text-slate-500">
                     <StatusIcon size={36} className="mx-auto text-slate-300 mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
-                      No {isAllCustomersView ? '' : `${status} `}customer records found
+                      No {isAllCustomersView ? '' : `${status} `}student records found
                     </p>
                     <p className="text-xs text-slate-400 mt-1 mb-4">
                       {searchQuery || hasActiveFilters
                         ? 'Try clearing the search query or changing filters'
-                        : `No workers currently marked with "${status}" status`}
+                        : `No students currently marked with "${status}" status`}
                     </p>
                     <Link
                       href={`${baseRoute}/create`}
                       className="inline-flex items-center gap-1.5 bg-[#0b4da2] text-white px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer border-0 shadow-xs no-underline"
                     >
                       <Plus size={14} />
-                      <span>Register Customer</span>
+                      <span>Register Student</span>
                     </Link>
                   </td>
                 </tr>
@@ -1642,7 +1642,7 @@ export default function CustomerStatusListing({
                           <Link
                             href={`${baseRoute}/view?id=${cust.id}`}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-[#0b4da2] hover:bg-blue-50 transition-colors"
-                            title="View customer dossier"
+                            title="View student dossier"
                           >
                             <Eye size={15} />
                           </Link>
@@ -1658,7 +1658,7 @@ export default function CustomerStatusListing({
                           <Link
                             href={`${baseRoute}/create?id=${cust.id}`}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                            title="Edit customer details"
+                            title="Edit student details"
                           >
                             <Edit2 size={15} />
                           </Link>
@@ -1667,7 +1667,7 @@ export default function CustomerStatusListing({
                             type="button"
                             onClick={() => setDeleteConfirmId(cust.id)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer border-0 bg-transparent"
-                            title="Delete customer record"
+                            title="Delete student record"
                           >
                             <Trash2 size={15} />
                           </button>
@@ -1689,9 +1689,9 @@ export default function CustomerStatusListing({
             <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
               <Trash2 size={24} />
             </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">Delete Customer Record</h3>
+            <h3 className="text-sm font-bold text-slate-900 mb-1">Delete Student Record</h3>
             <p className="text-xs text-slate-500 mb-5">
-              Are you sure you want to delete this customer record? All target records and uploaded documents will be permanently removed.
+              Are you sure you want to delete this student record? All target records and uploaded documents will be permanently removed.
             </p>
             <div className="flex items-center justify-center gap-3">
               <button

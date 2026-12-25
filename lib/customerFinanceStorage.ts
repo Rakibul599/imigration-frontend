@@ -26,7 +26,7 @@ export interface CustomerTargetAmountRecord {
 
 export const TARGET_CATEGORIES = [
   'Complete Migration Package',
-  'Foreign Worker Permit (Calling Visa)',
+  'Student Permit (Calling Visa)',
   'Annual Levi Quota Fee',
   'FOMEMA Medical Clearance',
   'Insurance & Security Bond',
@@ -180,11 +180,11 @@ export interface CustomerRefundAmountRecord {
 export const REFUND_PURPOSES = [
   'Visa Application Rejected',
   'Quota Allocation Cancelled',
-  'Worker Medical Unfit / FOMEMA Failure',
+  'Student Medical Unfit / FOMEMA Failure',
   'Repatriation / Runaway Deduction',
   'Advance Payment Adjustment',
   'Excess Deposit / Overpayment Return',
-  'Voluntary Cancellation by Customer',
+  'Voluntary Cancellation by Student',
   'Employer Security Bond Refund',
   'General Administration Refund',
 ];
@@ -197,7 +197,7 @@ const STORAGE_KEYS = {
   REFUNDS: 'agency_customer_refunds',
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
 // ==========================================
 // 1. BACKEND API FETCHERS & AUTO-MIGRATION
@@ -223,7 +223,7 @@ export async function fetchCustomerTargets(companyId?: string, search?: string):
       }
     }
   } catch (err) {
-    console.warn('API error fetching customer targets, using local cache:', err);
+    console.warn('API error fetching student targets, using local cache:', err);
   }
   return getStoredCustomerTargets();
 }
@@ -248,7 +248,7 @@ export async function fetchCustomerDeposits(companyId?: string, search?: string)
       }
     }
   } catch (err) {
-    console.warn('API error fetching customer deposits, using local cache:', err);
+    console.warn('API error fetching student deposits, using local cache:', err);
   }
   return getStoredCustomerDeposits();
 }
@@ -273,7 +273,7 @@ export async function fetchCustomerPendings(companyId?: string, search?: string)
       }
     }
   } catch (err) {
-    console.warn('API error fetching customer pendings, using local cache:', err);
+    console.warn('API error fetching student pendings, using local cache:', err);
   }
   return getStoredCustomerPendings();
 }
@@ -381,7 +381,7 @@ export async function saveCustomerTarget(record: CustomerTargetAmountRecord): Pr
       return currentList;
     }
   } catch (err) {
-    console.error('Failed to save customer target to database:', err);
+    console.error('Failed to save student target to database:', err);
   }
 
   return updated;
@@ -408,7 +408,7 @@ export async function deleteCustomerTarget(id: string | number): Promise<Custome
     });
     fetchCustomerPendings().catch(() => {});
   } catch (err) {
-    console.error('Failed to delete customer target from database:', err);
+    console.error('Failed to delete student target from database:', err);
   }
 
   return updated;
@@ -591,7 +591,7 @@ export function syncCustomerPending(
     const fromExisting = existingIndex >= 0 ? currentPendings[existingIndex] : null;
 
     meta = {
-      customer_name: fromTarget?.customer_name || fromDeposit?.customer_name || fromExisting?.customer_name || `Customer #${customerId}`,
+      customer_name: fromTarget?.customer_name || fromDeposit?.customer_name || fromExisting?.customer_name || `Student #${customerId}`,
       passport_no: fromTarget?.passport_no || fromDeposit?.passport_no || fromExisting?.passport_no,
       nid_no: fromTarget?.nid_no || fromDeposit?.nid_no || fromExisting?.nid_no,
       company_id: fromTarget?.company_id || fromDeposit?.company_id || fromExisting?.company_id,
@@ -622,7 +622,7 @@ export function syncCustomerPending(
     resultRecord = {
       id: `pen_sync_${customerId}_${Date.now()}`,
       customer_id: customerId,
-      customer_name: meta.customer_name || `Customer #${customerId}`,
+      customer_name: meta.customer_name || `Student #${customerId}`,
       passport_no: meta.passport_no,
       nid_no: meta.nid_no,
       company_id: meta.company_id,
@@ -880,7 +880,7 @@ export async function fetchCustomerRefunds(companyId?: string, search?: string):
       }
     }
   } catch (err) {
-    console.warn('API error fetching customer refunds, using local cache:', err);
+    console.warn('API error fetching student refunds, using local cache:', err);
   }
   return getStoredCustomerRefunds();
 }
@@ -941,7 +941,7 @@ export async function saveCustomerRefund(record: CustomerRefundAmountRecord): Pr
       return currentList;
     }
   } catch (err) {
-    console.error('Failed to save customer refund to database:', err);
+    console.error('Failed to save student refund to database:', err);
   }
 
   return updated;
@@ -962,7 +962,7 @@ export async function deleteCustomerRefund(id: string | number): Promise<Custome
       headers: { Accept: 'application/json' },
     });
   } catch (err) {
-    console.error('Failed to delete customer refund from database:', err);
+    console.error('Failed to delete student refund from database:', err);
   }
 
   return updated;

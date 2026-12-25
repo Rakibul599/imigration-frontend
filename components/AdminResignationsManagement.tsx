@@ -91,7 +91,7 @@ export default function AdminResignationsManagement({
     applyPreset('this_month');
   }, [applyPreset]);
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   const loadData = useCallback(async () => {
     setIsLoading(true);

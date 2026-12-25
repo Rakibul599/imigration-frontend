@@ -53,7 +53,7 @@ export interface GeofenceCheckResult {
 }
 
 const STORAGE_KEY = 'agency_office_locations_cache';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
 /** Default fallback office location if offline */
 const defaultOfficeLocation: OfficeLocation = {

@@ -99,7 +99,7 @@ export function saveThemeSettingsToLocal(settings: ThemeSettings): void {
  * Fetch theme settings from backend API
  */
 export async function fetchThemeSettings(): Promise<ThemeSettings> {
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
   try {
     const res = await fetch(`${apiBase}/theme-settings`, { cache: 'no-store' });
     if (res.ok) {
@@ -170,7 +170,7 @@ export async function fetchThemeSettings(): Promise<ThemeSettings> {
 export async function saveThemeSettingsToBackend(
   data: Partial<ThemeSettings>
 ): Promise<ThemeSettings> {
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
   const res = await fetch(`${apiBase}/theme-settings`, {
     method: 'POST',
     headers: {

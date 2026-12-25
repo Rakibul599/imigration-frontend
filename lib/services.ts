@@ -9,15 +9,15 @@ export type Service = {
 export const services: Service[] = [
   {
     id: 'customer',
-    title: 'Customer',
-    description: 'Manage registered customer profiles, workers & registration',
+    title: 'Student',
+    description: 'Manage registered student profiles, students & registration',
     image: '/images/customer.svg',
     tag: 'Primary',
   },
   {
     id: 'document-download',
     title: 'Document Download',
-    description: 'Download, preview & share customer ePASS & official documents',
+    description: 'Download, preview & share student ePASS & official documents',
     image: '/images/document-download.svg',
     tag: 'Download',
   },

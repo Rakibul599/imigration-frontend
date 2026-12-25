@@ -4,10 +4,10 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   metadataBase: process.env.VERCEL_URL
     ? new URL(`https://${process.env.VERCEL_URL}`)
-    : new URL('http://localhost:3000'),
-  title: 'Official Digital Portal | Employer & Foreign Worker Services',
+    : new URL('http://localhost:3006'),
+  title: 'Student Visa Portal',
   description:
-    'Official digital access portal for verified employers, foreign worker management, and document verification services.',
+    'Student visa portal for managing students, employees, companies and documents.',
   icons: {
     icon: '/images/registration-document.svg',
     apple: '/images/registration-document.svg',
@@ -15,10 +15,10 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_MY',
-    siteName: 'Official Digital Portal',
-    title: 'Official Digital Portal | Employer & Foreign Worker Services',
+    siteName: 'Student Visa Portal',
+    title: 'Student Visa Portal',
     description:
-      'Official digital portal for foreign worker services, employer management, and e-Services.',
+      'Student visa portal for managing students, employees, companies and documents.',
     images: [
       {
         url: '/images/registration-document.svg',
@@ -30,9 +30,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Official Digital Portal | Employer & Foreign Worker Services',
+    title: 'Student Visa Portal',
     description:
-      'Official digital portal for foreign worker services and employer management.',
+      'Student visa portal for managing students, employees, companies and documents.',
     images: ['/images/registration-document.svg'],
   },
 };

@@ -116,7 +116,7 @@ export default function EmployeeWalletPortal() {
   const cardClasses = isGlass
     ? 'dashboard-card-glass rounded-xl'
     : 'bg-white border border-slate-200 rounded-xl';
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [wallet, setWallet] = useState<EmployeeWalletData | null>(null);

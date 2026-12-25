@@ -13,7 +13,7 @@ export interface BankAccount {
 
 export type BankAccountInput = Omit<BankAccount, 'id'>;
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 const CACHE_KEY = 'agency_bank_accounts_cache';
 
 /** Readable label for a bank in a select, e.g. "Maybank — 5140123 (ACCO Sdn Bhd)". */

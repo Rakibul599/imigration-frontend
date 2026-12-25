@@ -33,7 +33,7 @@ const CACHE_KEY = 'site_currencies_cache';
 const CHANGE_EVENT = 'site_currency_changed';
 
 function apiBase(): string {
-  return process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  return process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

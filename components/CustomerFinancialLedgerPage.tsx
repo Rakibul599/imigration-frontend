@@ -96,7 +96,7 @@ function CustomerFinancialLedgerContent({
   const isGlass = cardDesign === 'glassmorphism';
 
   const defaultBackUrl =
-    backUrl || (portalType === 'masteradmin' ? '/masteradmin/customers' : '/customers');
+    backUrl || (portalType === 'masteradmin' ? '/studentadmin/students' : '/students');
 
   // Data states
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
@@ -171,7 +171,7 @@ function CustomerFinancialLedgerContent({
         setSelectedCustomerId(String(custList[0].id));
       }
     } catch (err) {
-      console.error('Failed to load customer financial ledger data:', err);
+      console.error('Failed to load student financial ledger data:', err);
     } finally {
       setLoading(false);
     }
@@ -406,7 +406,7 @@ function CustomerFinancialLedgerContent({
   const customerSelectOptions: Select2Option[] = useMemo(() => {
     return customers.map((c) => {
       const comp = companies.find((comp) => comp.id.toLowerCase() === c.company_id?.toLowerCase());
-      const compName = comp?.name || c.other_company_name || 'Individual Worker';
+      const compName = comp?.name || c.other_company_name || 'Individual Student';
       return {
         value: String(c.id),
         label: c.full_name,
@@ -461,7 +461,7 @@ function CustomerFinancialLedgerContent({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Customer Financial Statement - ${selectedCustomer.full_name}</title>
+          <title>Student Financial Statement - ${selectedCustomer.full_name}</title>
           <style>
             @page { size: A4; margin: 15mm; }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; }
@@ -481,7 +481,7 @@ function CustomerFinancialLedgerContent({
         <body>
           <div class="header">
             <div>
-              <h1 class="title">Official Customer Financial Ledger Statement</h1>
+              <h1 class="title">Official Student Financial Ledger Statement</h1>
               <div class="subtitle">Agency Workforce Treasury &amp; Digital Ledger System</div>
             </div>
             <div style="text-align: right; font-size: 11px; color: #64748b;">
@@ -494,12 +494,12 @@ function CustomerFinancialLedgerContent({
             <table style="width: 100%; border: none; margin: 0;">
               <tr>
                 <td style="width: 50%; vertical-align: top; font-size: 12px; line-height: 1.6;">
-                  <div><strong>Customer Name:</strong> ${selectedCustomer.full_name}</div>
+                  <div><strong>Student Name:</strong> ${selectedCustomer.full_name}</div>
                   <div><strong>Passport Number:</strong> <span style="font-family: monospace; font-weight: 700;">${selectedCustomer.passport_no || '—'}</span></div>
                   <div><strong>National ID (NID):</strong> <span style="font-family: monospace;">${selectedCustomer.nid_no || '—'}</span></div>
                 </td>
                 <td style="width: 50%; vertical-align: top; font-size: 12px; line-height: 1.6; text-align: right;">
-                  <div><strong>Employer Company:</strong> ${selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Worker'}</div>
+                  <div><strong>Employer Company:</strong> ${selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Student'}</div>
                   <div><strong>Working Sector:</strong> ${selectedCustomer.working_sector || 'General'}</div>
                   <div><strong>Status:</strong> <span style="text-transform: uppercase; font-weight: 700; color: #047857;">${selectedCustomer.status || 'Active'}</span></div>
                 </td>
@@ -742,10 +742,10 @@ function CustomerFinancialLedgerContent({
       'Slip',
     ];
     const lastCol = headers.length - 1;
-    const companyName = selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Worker';
+    const companyName = selectedCustomerCompany?.name || selectedCustomer.other_company_name || 'Individual Student';
 
     const rows: (string | number)[][] = [
-      ['CUSTOMER FINANCIAL WALLET STATEMENT'],
+      ['STUDENT FINANCIAL WALLET STATEMENT'],
       [`${selectedCustomer.full_name}  •  Passport: ${selectedCustomer.passport_no || '—'}  •  ${companyName}  •  Statement Date: ${new Date().toISOString().split('T')[0]}`],
       [],
       ['Total Target', 'Total Deposit', 'Total Target Due', 'Refund', 'Cost', 'Total Profit'],
@@ -849,20 +849,20 @@ function CustomerFinancialLedgerContent({
           <Link
             href={defaultBackUrl}
             className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors no-underline border border-slate-200 bg-white"
-            title="Back to Customer List"
+            title="Back to Student List"
           >
             <ArrowLeft size={16} />
           </Link>
           <div>
             <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
               <Link href={defaultBackUrl} className="hover:text-blue-600 transition-colors no-underline text-inherit">
-                Foreign Customers
+                Students
               </Link>
               <ChevronRight size={12} />
-              <span>Customer Financial Wallet</span>
+              <span>Student Financial Wallet</span>
             </div>
             <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight m-0 truncate">
-              Foreign Customer Financial Wallets &amp; Ledger
+              Student Financial Wallets &amp; Ledger
             </h1>
           </div>
         </div>
@@ -892,7 +892,7 @@ function CustomerFinancialLedgerContent({
                   <Wallet size={18} />
                 </div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight m-0">
-                  Customer Financial Wallets Overview
+                  Student Financial Wallets Overview
                 </h2>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-[#0b4da2]">
                   Target • Deposit • Target Due • Refund • Cost • Profit
@@ -912,7 +912,7 @@ function CustomerFinancialLedgerContent({
                   setSelectedCustomerId(val);
                   router.replace(`?id=${val}`);
                 }}
-                placeholder="Search / Switch Customer..."
+                placeholder="Search / Switch Student..."
                 searchPlaceholder="Search by name, passport, or company..."
                 icon={<User size={15} className="text-[#0b4da2]" />}
                 dropdownAlign="right"
@@ -927,7 +927,7 @@ function CustomerFinancialLedgerContent({
             <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={16} className="text-[#0b4da2]" />
-                <span>Customer &amp; Employer Overview</span>
+                <span>Student &amp; Employer Overview</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${
@@ -983,7 +983,7 @@ function CustomerFinancialLedgerContent({
                   {selectedCustomer.profile_pic || selectedCustomer.profile_image ? (
                     <img
                       src={getFileUrl(selectedCustomer.profile_pic || selectedCustomer.profile_image)}
-                      alt={selectedCustomer.full_name || 'Customer'}
+                      alt={selectedCustomer.full_name || 'Student'}
                       className="w-full h-full object-cover rounded-lg"
                     />
                   ) : (
@@ -994,10 +994,10 @@ function CustomerFinancialLedgerContent({
                 </div>
 
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 block">
-                  Customer / Worker
+                  Student
                 </span>
                 <h3 className="text-sm sm:text-base font-black text-slate-900 m-0 mt-0.5 leading-snug">
-                  {selectedCustomer.full_name || 'Customer'}
+                  {selectedCustomer.full_name || 'Student'}
                 </h3>
                 {selectedCustomer.phone || selectedCustomer.worker_phone ? (
                   <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
@@ -1337,7 +1337,7 @@ function CustomerFinancialLedgerContent({
                     <td colSpan={10} className="py-12 text-center text-slate-400 font-medium">
                       {loading
                         ? 'Loading financial ledger data...'
-                        : 'No financial transaction records found for this customer.'}
+                        : 'No financial transaction records found for this student.'}
                     </td>
                   </tr>
                 ) : (
@@ -1479,7 +1479,7 @@ function CustomerFinancialLedgerContent({
                     className={`${input} font-mono disabled:opacity-60`}
                   />
                   {editForm.amountLocked && (
-                    <p className="text-[10px] text-slate-500 mt-1 m-0">Total of the cost documents; change the document values on the Customer Cost page.</p>
+                    <p className="text-[10px] text-slate-500 mt-1 m-0">Total of the cost documents; change the document values on the Student Cost page.</p>
                   )}
                 </div>
                 <div>
@@ -1589,7 +1589,7 @@ export default function CustomerFinancialLedgerPage(props: CustomerFinancialLedg
     <Suspense
       fallback={
         <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-600 font-semibold text-sm">
-          Loading Customer Financial Wallets &amp; Ledger...
+          Loading Student Financial Wallets &amp; Ledger...
         </div>
       }
     >

@@ -395,10 +395,10 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
 
   const editBaseUrl =
     portalType === 'superadmin'
-      ? '/superadmin/customers/create'
+      ? '/studentadmin/students/create'
       : portalType === 'masteradmin'
-      ? '/masteradmin/customers/create'
-      : '/employee/customers/create';
+      ? '/studentadmin/students/create'
+      : '/employee/students/create';
 
   const profilePicInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -515,7 +515,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
       })
       .catch((err) => {
         if (!cached) {
-          setFeedback({ type: 'error', message: 'Failed to load customer profile.' });
+          setFeedback({ type: 'error', message: 'Failed to load student profile.' });
         }
       })
       .finally(() => {
@@ -949,7 +949,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
             }
           }
         }
-        setFeedback({ type: 'success', message: 'Customer record updated successfully!' });
+        setFeedback({ type: 'success', message: 'Student record updated successfully!' });
       } else {
         const created = await createCustomer(payload);
         // The backend (POST /api/customers) already creates the year target rows from
@@ -985,14 +985,14 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
             }
           }
         }
-        setFeedback({ type: 'success', message: 'Customer profile registered successfully!' });
+        setFeedback({ type: 'success', message: 'Student profile registered successfully!' });
       }
 
       setTimeout(() => {
         router.push(backUrl);
       }, 1000);
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Failed to save customer profile.' });
+      setFeedback({ type: 'error', message: err.message || 'Failed to save student profile.' });
       setIsSubmitting(false);
     }
   };
@@ -1002,7 +1002,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
       <div className="min-h-[500px] flex items-center justify-center text-slate-500">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-3 border-[#0b4da2] border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-semibold">Loading customer record...</span>
+          <span className="text-xs font-semibold">Loading student record...</span>
         </div>
       </div>
     );
@@ -1017,7 +1017,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
         <div>
           <h2 className="text-base font-bold text-slate-900 m-0">Access Denied</h2>
           <p className="text-xs text-slate-500 mt-1 m-0">
-            You do not have clearance to view customer records.
+            You do not have clearance to view student records.
           </p>
         </div>
         <Link
@@ -1040,7 +1040,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
         <div>
           <h2 className="text-base font-bold text-slate-900 m-0">Registration Clearance Required</h2>
           <p className="text-xs text-slate-500 mt-1 m-0">
-            You do not have permission to register new customer profiles.
+            You do not have permission to register new student profiles.
           </p>
         </div>
         <Link
@@ -1048,7 +1048,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
           className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors no-underline"
         >
           <ArrowLeft size={14} />
-          <span>Back to Customer Directory</span>
+          <span>Back to Student Directory</span>
         </Link>
       </div>
     );
@@ -1063,14 +1063,14 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
           className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-[#0b4da2] transition-colors no-underline"
         >
           <ArrowLeft size={16} />
-          <span>Back to Customer Directory</span>
+          <span>Back to Student Directory</span>
         </Link>
 
         <span className="text-xs text-slate-400 font-mono">
           {portalType === 'superadmin'
             ? 'Super Admin Module'
             : portalType === 'masteradmin'
-            ? 'Master Admin Scope'
+            ? 'Student Admin Scope'
             : 'Staff Desk Scope'}
         </span>
       </div>
@@ -1120,7 +1120,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
             <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={16} className="text-[#0b4da2]" />
-                <span>Customer & Employer Overview</span>
+                <span>Student & Employer Overview</span>
               </div>
               <span className="text-[11px] text-blue-600 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full font-semibold">
                 {effectiveIsViewMode ? 'Profile Preview' : 'Edit Profile'}
@@ -1161,7 +1161,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                   {profilePic ? (
                     <img
                       src={getFileUrl(profilePic)}
-                      alt={fullName || 'Customer'}
+                      alt={fullName || 'Student'}
                       className="w-full h-full object-cover rounded-lg"
                     />
                   ) : (
@@ -1172,10 +1172,10 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 </div>
 
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2 block">
-                  Customer / Worker
+                  Student
                 </span>
                 <h3 className="text-sm sm:text-base font-black text-slate-900 m-0 mt-0.5 leading-snug">
-                  {fullName || 'Customer'}
+                  {fullName || 'Student'}
                 </h3>
                 {phone ? (
                   <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
@@ -1196,7 +1196,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
             <Camera size={15} className="text-[#0b4da2]" />
-            <span>Customer Profile Image / Worker Photograph</span>
+            <span>Student Profile Image / Student Photograph</span>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -1294,7 +1294,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
               </div>
 
               <p className="text-[11px] text-slate-500 leading-relaxed m-0">
-                Official biometric portrait photograph of the customer / foreign worker. Recommended format: Square JPG, PNG, or WebP up to 5MB.
+                Official biometric portrait photograph of the student. Recommended format: Square JPG, PNG, or WebP up to 5MB.
               </p>
               {profilePicName && (
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
@@ -1316,7 +1316,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Customer / Worker Full Name <span className="text-red-500">*</span>
+                Student Full Name <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -1677,11 +1677,11 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 <Target size={15} className="text-[#0b4da2]" />
                 <span>Target Amount</span>
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold">Customer Financial Target</span>
+              <span className="text-[11px] text-blue-600 font-semibold">Student Financial Target</span>
             </div>
 
             <p className="text-[11px] text-slate-500 m-0">
-              Set target amount by year for this customer. Deposit amount is auto-calculated from payments, and multiple year targets can be established.
+              Set target amount by year for this student. Deposit amount is auto-calculated from payments, and multiple year targets can be established.
             </p>
 
             {/* Live Financial Ledger Balance Overview */}
@@ -1834,7 +1834,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                           readOnly
                           disabled
                           value={row.depositAmount.toFixed(2)}
-                          title="Deposit amount is automatically recorded from customer payments and cannot be edited directly."
+                          title="Deposit amount is automatically recorded from student payments and cannot be edited directly."
                           className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-10 pr-3 py-2 text-xs font-mono font-bold text-slate-700 cursor-not-allowed"
                         />
                       </div>
@@ -1891,7 +1891,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                   <span>Add Another Year Target</span>
                 </button>
                 <span className="text-[11px] text-slate-400">
-                  Multiple targets can be configured per worker across different calendar years
+                  Multiple targets can be configured per student across different calendar years
                 </span>
               </div>
             )}
@@ -1909,7 +1909,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 Working Company Info
               </h3>
               <p className="text-[11px] text-slate-500 m-0">
-                Working company, subcontractor, or active placement site details for this foreign worker.
+                Working company, subcontractor, or active placement site details for this student.
               </p>
             </div>
           </div>
@@ -1977,10 +1977,10 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
               </div>
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
-                  Login Access &amp; Foreign Worker Portal Credentials
+                  Login Access &amp; Student Portal Credentials
                 </h3>
                 <p className="text-[11px] text-slate-500 m-0">
-                  Enable login access for this worker to access their company&apos;s authorized service cards at <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[#0b4da2]">/login</code>.
+                  Enable login access for this student to access their company&apos;s authorized service cards at <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[#0b4da2]">/login</code>.
                 </p>
               </div>
             </div>
@@ -2063,7 +2063,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
             <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl text-center">
               <p className="text-xs text-slate-500 m-0">
                 Login access is currently <strong className="text-slate-700">disabled</strong>.
-                Credentials will <strong className="text-slate-700">not</strong> be created and this worker will not be able to log in to the system.
+                Credentials will <strong className="text-slate-700">not</strong> be created and this student will not be able to log in to the system.
               </p>
             </div>
           ) : (
@@ -2144,7 +2144,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                       Service Cards Clearance ({customerAssignedCards.includes('*') ? availableServices.length : customerAssignedCards.length} Selected)
                     </h4>
                     <p className="text-[11px] text-slate-500 m-0">
-                      Select which digital service cards this foreign worker can view in the portal.
+                      Select which digital service cards this student can view in the portal.
                     </p>
                   </div>
 
@@ -2225,7 +2225,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <span className="text-xs font-bold text-slate-800">
-              Customer Permit Status:
+              Student Permit Status:
             </span>
             <div className="flex items-center gap-3 text-xs">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -2310,7 +2310,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 className="px-5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors no-underline inline-flex items-center gap-1.5"
               >
                 <ArrowLeft size={14} />
-                <span>Back to Customer Directory</span>
+                <span>Back to Student Directory</span>
               </Link>
 
               {canEdit && editId && (
@@ -2319,7 +2319,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                   className="px-6 py-2.5 rounded-xl bg-[#0b4da2] hover:bg-[#083a7c] text-white text-xs font-bold transition-all shadow-sm no-underline inline-flex items-center gap-2"
                 >
                   <Edit2 size={15} />
-                  <span>Edit Customer Profile</span>
+                  <span>Edit Student Profile</span>
                 </Link>
               )}
             </div>
@@ -2342,7 +2342,7 @@ function CustomerFormContent({ portalType, backUrl, initialMode }: CustomerFormF
                 ) : (
                   <Save size={15} />
                 )}
-                <span>{isEditing ? 'Save Changes' : 'Create Customer'}</span>
+                <span>{isEditing ? 'Save Changes' : 'Create Student'}</span>
               </button>
             </div>
           )}

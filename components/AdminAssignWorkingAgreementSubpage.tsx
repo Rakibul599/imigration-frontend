@@ -91,19 +91,19 @@ function AdminAssignWorkingAgreementContent({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Path helper
-  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
+  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/studentadmin');
   const listPageUrl = portalType === 'employee'
     ? '/employee/working-agreement'
     : portalType === 'masteradmin'
-    ? '/masteradmin/employees/working-agreement'
+    ? '/studentadmin/employees/working-agreement'
     : isDedicatedSuperadmin
     ? '/employees/working-agreement'
-    : '/superadmin/employees/working-agreement';
+    : '/studentadmin/employees/working-agreement';
 
   // Load employees
   useEffect(() => {
     setIsLoadingEmployees(true);
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
     fetch(`${apiBase}/employees`, { cache: 'no-store' })
       .then((r) => r.json())
@@ -237,7 +237,7 @@ function AdminAssignWorkingAgreementContent({
     setIsSubmitting(true);
     setFeedback(null);
 
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
     try {
       const empRes = await fetch(`${apiBase}/employees/${selectedEmployee.id}`, { cache: 'no-store' });

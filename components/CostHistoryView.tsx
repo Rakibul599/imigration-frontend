@@ -210,7 +210,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
       SL: idx + 1,
       'Expense Date': r.expense_date || '—',
       'Reference No': r.reference_no || '—',
-      'Customer Name': r.customer_name,
+      'Student Name': r.customer_name,
       'Passport / NID': r.passport_no || r.nid_no || '—',
       'Phone No': customerById.get(String(r.customer_id))?.phone || '—',
       Company: getCompanyName(r.company_id),
@@ -226,7 +226,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
       SL: '',
       'Expense Date': '',
       'Reference No': '',
-      'Customer Name': '',
+      'Student Name': '',
       'Passport / NID': '',
       'Phone No': '',
       Company: '',
@@ -263,7 +263,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
             <History size={22} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 m-0">Customer Cost History</h1>
+            <h1 className="text-xl font-black text-slate-900 m-0">Student Cost History</h1>
             <p className="text-xs text-slate-500 m-0 mt-0.5">
               Every cost record ever saved. Filter and export the history.
             </p>
@@ -279,7 +279,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search customer, passport, phone, reference, document..."
+            placeholder="Search student, passport, phone, reference, document..."
             className={`${inputClass} pl-9`}
           />
         </div>
@@ -369,7 +369,7 @@ export default function CostHistoryView({ costPageRoute, allowedCompanyIds = nul
                 <th className="py-3 px-4 w-12 text-center">SL</th>
                 <th className="py-3 px-4 min-w-[110px]">Expense Date</th>
                 <th className="py-3 px-4 min-w-[120px]">Reference No</th>
-                <th className="py-3 px-4 min-w-[170px]">Customer</th>
+                <th className="py-3 px-4 min-w-[170px]">Student</th>
                 <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                 <th className="py-3 px-4 min-w-[120px]">Phone No</th>
                 <th className="py-3 px-4 min-w-[160px]">Company</th>

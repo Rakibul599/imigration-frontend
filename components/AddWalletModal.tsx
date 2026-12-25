@@ -65,7 +65,7 @@ export default function AddWalletModal({
   isOpen,
   onClose,
   company,
-  defaultDepositorName = 'Master Admin',
+  defaultDepositorName = 'Student Admin',
   isSubmitting = false,
   onSubmit,
 }: AddWalletModalProps) {
@@ -102,7 +102,7 @@ export default function AddWalletModal({
       setActiveTab('cash');
       setAmountInput('');
       setReceiptNo(`TOPUP-${Date.now().toString().slice(-6)}`);
-      setDepositorName(defaultDepositorName || 'Master Admin');
+      setDepositorName(defaultDepositorName || 'Student Admin');
       setCashDate(new Date().toISOString().split('T')[0]);
       setCashNotes(`Wallet top-up for ${company.name}`);
       setSlipData(null);
@@ -199,7 +199,7 @@ export default function AddWalletModal({
     const reference = receiptNo.trim() || `TOPUP-${Date.now().toString().slice(-6)}`;
     const slipStr = slipName ? ` [Slip: ${slipName}]` : '';
     const finalNotes = [
-      `Cash Deposited by ${depositorName.trim() || 'Master Admin'} on ${cashDate}${slipStr}`,
+      `Cash Deposited by ${depositorName.trim() || 'Student Admin'} on ${cashDate}${slipStr}`,
       cashNotes.trim(),
     ]
       .filter(Boolean)
@@ -468,7 +468,7 @@ export default function AddWalletModal({
                 {/* Depositor / Officer Name */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Deposited By (Master Admin / Staff)
+                    Deposited By (Student Admin / Staff)
                   </label>
                   <div className="relative">
                     <User size={14} className="absolute left-3 top-2.5 text-slate-400" />

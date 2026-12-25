@@ -304,7 +304,7 @@ function PaymentHistoryContent({
       SL: idx + 1,
       'Deposit Date': r.deposit_date || '—',
       'Receipt / Ref No': r.receipt_no || '—',
-      'Customer Name': r.customer_name,
+      'Student Name': r.customer_name,
       'Passport / NID': r.passport_no || r.nid_no || '—',
       'Phone No': customers.find((c) => String(c.id) === String(r.customer_id))?.phone || '—',
       Company:
@@ -359,14 +359,14 @@ function PaymentHistoryContent({
         </div>
         <h2 className="text-lg font-bold text-slate-800 m-0">Access Denied: Payment History</h2>
         <p className="text-xs text-slate-500 max-w-md mt-1 mb-4">
-          Your employee role has not been granted authorization to access the Customer Deposit History module.
+          Your employee role has not been granted authorization to access the Student Deposit History module.
         </p>
         <Link
           href={baseRoute}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0b4da2] hover:bg-[#083c80] px-4 py-2 rounded-xl transition-all no-underline"
         >
           <ArrowLeft size={14} />
-          <span>Back to Customers</span>
+          <span>Back to Students</span>
         </Link>
       </div>
     );
@@ -403,7 +403,7 @@ function PaymentHistoryContent({
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100 flex items-center gap-1.5">
                 <Receipt size={12} className="text-indigo-600" />
-                Customer Finance Archive
+                Student Finance Archive
               </span>
               {activeCustomerObj && (
                 <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
@@ -415,7 +415,7 @@ function PaymentHistoryContent({
               Previous Payment History
             </h1>
             <p className="text-xs text-slate-500 mt-1 m-0">
-              Detailed archive of customer deposits, bank transfer slips, and payment verification records.
+              Detailed archive of student deposits, bank transfer slips, and payment verification records.
             </p>
           </div>
 
@@ -438,7 +438,7 @@ function PaymentHistoryContent({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors no-underline"
             >
               <Users size={14} />
-              <span>Customer List</span>
+              <span>Student List</span>
             </Link>
           </div>
         </div>
@@ -557,14 +557,14 @@ function PaymentHistoryContent({
           {/* Customer Filter */}
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Customer
+              Student
             </label>
             <select
               value={filterCustomer}
               onChange={(e) => setFilterCustomer(e.target.value)}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-indigo-500 focus:outline-hidden bg-white"
             >
-              <option value="ALL">All Customers</option>
+              <option value="ALL">All Students</option>
               {scopedCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.full_name} ({c.passport_no || 'No Pass'})
@@ -678,7 +678,7 @@ function PaymentHistoryContent({
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/90 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
+                <th className="py-3 px-4 whitespace-nowrap">Student Name</th>
                 <th className="py-3 px-4 whitespace-nowrap">Passport</th>
                 <th className="py-3 px-4 whitespace-nowrap">Company</th>
                 <th className="py-3 px-4 whitespace-nowrap">Ref / Agent</th>

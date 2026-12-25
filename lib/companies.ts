@@ -22,9 +22,10 @@ export function resolveFileUrl(path?: string): string {
   }
   const clean = path.startsWith('/') ? path : `/${path}`;
   if (clean.startsWith('/storage/')) {
-    const backendBase = (process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api')
-      .replace(/\/api\/?$/, '');
-    return `${backendBase}${clean}`;
+    const backendBase = (process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student')
+      .replace(/\/api\/student\/?$/, '');
+    // Student uploads are kept in their own folder: /storage/x is served from /storage/student/x
+    return `${backendBase}${clean.replace('/storage/', '/storage/student/')}`;
   }
   return clean;
 }

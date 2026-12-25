@@ -240,7 +240,7 @@ export default function CustomerDocumentsTable({
     const rows = filteredRows.map(({ customer, doc }, idx) => ({
       SL: idx + 1,
       'Uploaded At': formatDateTime(doc.uploaded_at),
-      'Customer Name': customer.full_name,
+      'Student Name': customer.full_name,
       'Passport / NID': customer.passport_no || customer.nid_no || '—',
       'Phone No': customer.phone || '—',
       Company: getCompanyName(customer.company_id),
@@ -294,7 +294,7 @@ export default function CustomerDocumentsTable({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={singleCustomer ? 'Search document name or service card...' : 'Search customer, passport, phone, document...'}
+            placeholder={singleCustomer ? 'Search document name or service card...' : 'Search student, passport, phone, document...'}
             className={`${inputClass} pl-9`}
           />
         </div>
@@ -364,7 +364,7 @@ export default function CustomerDocumentsTable({
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider whitespace-nowrap">
               <th className="py-3 px-4 w-12 text-center">SL</th>
-              {!singleCustomer && <th className="py-3 px-4 min-w-[170px]">Customer</th>}
+              {!singleCustomer && <th className="py-3 px-4 min-w-[170px]">Student</th>}
               {!singleCustomer && <th className="py-3 px-4 min-w-[150px]">Company</th>}
               <th className="py-3 px-4 min-w-[170px]">Document Name</th>
               <th className="py-3 px-4 min-w-[150px]">Service Card</th>

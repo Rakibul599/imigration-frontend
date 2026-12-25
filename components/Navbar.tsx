@@ -14,7 +14,6 @@ import {
   Menu,
   ShieldAlert,
   ShieldCheck,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -48,7 +47,7 @@ export default function Navbar() {
   const panelInfo = getUserPanelInfo();
 
   const isLoginActive =
-    pathname === '/login' || pathname.startsWith('/masteradmin/login');
+    pathname.startsWith('/studentadmin/login');
 
   const handleMouseEnter = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -67,7 +66,7 @@ export default function Navbar() {
     setCurrentUser(null);
     setDropdownOpen(false);
     setMenuOpen(false);
-    router.push('/login');
+    router.push('/studentadmin/login');
   };
 
   // Sync real authentication state across navigation and storage events
@@ -130,7 +129,7 @@ export default function Navbar() {
   const formatRoleName = (role?: string) => {
     if (!role) return '';
     if (role === 'SUPER_ADMIN') return 'Super Admin';
-    if (role === 'MasterAdmin') return 'Master Admin';
+    if (role === 'MasterAdmin') return 'Student Admin';
     return role.replace(/_/g, ' ');
   };
 
@@ -138,7 +137,7 @@ export default function Navbar() {
     <>
       {/* Top Strip */}
       <div className="top-strip">
-        <span>Official portal for Foreign Workers &amp; Employer Services</span>
+        <span>Official portal for Students &amp; Employer Services</span>
         <div className="flex items-center gap-4">
           <span className="hidden sm:inline">Last updated: 06 September 2026</span>
           {isLoggedIn && currentUser && (
@@ -195,34 +194,6 @@ export default function Navbar() {
             className={menuOpen ? 'main-nav main-nav--open' : 'main-nav'}
             aria-label="Main navigation"
           >
-            {/* Page links (centered pill on desktop) */}
-            <div className="nav-links">
-              <Link
-                className={pathname === '/' ? 'active' : ''}
-                href="/"
-                onClick={() => setMenuOpen(false)}
-              >
-                Home
-              </Link>
-              <Link
-                className={pathname.startsWith('/our-services') ? 'active' : ''}
-                href="/our-services"
-                onClick={() => setMenuOpen(false)}
-              >
-                Our Services
-              </Link>
-              <a href="/#information" onClick={() => setMenuOpen(false)}>
-                Information
-              </a>
-              <Link
-                className={pathname.startsWith('/contact') ? 'active' : ''}
-                href="/contact"
-                onClick={() => setMenuOpen(false)}
-              >
-                Contact
-              </Link>
-            </div>
-
             {/* Authentication state in navbar */}
             {isLoggedIn ? (
               <div className="flex items-center gap-2.5">
@@ -297,39 +268,9 @@ export default function Navbar() {
                       </span>
                     </div>
 
-                    {/* 1. Employer & Worker Portal (Normal Login) */}
+                    {/* Student Admin Portal */}
                     <Link
-                      href="/login"
-                      onClick={() => {
-                        setDropdownOpen(false);
-                        setMenuOpen(false);
-                      }}
-                      className="nav-dropdown-item flex items-start gap-3 p-2.5 rounded-lg hover:bg-blue-50/70 transition-all duration-150 group/item border border-transparent hover:border-blue-100/80 no-underline"
-                    >
-                      <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5 group-hover/item:bg-blue-600 group-hover/item:text-white transition-colors shadow-sm">
-                        <Users size={18} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[13px] font-bold text-slate-800 group-hover/item:text-blue-700 transition-colors">
-                            Employer &amp; Worker Portal
-                          </span>
-                          <ChevronRight
-                            size={13}
-                            className="text-slate-300 group-hover/item:text-blue-600 group-hover/item:translate-x-0.5 transition-all"
-                          />
-                        </div>
-                        <p className="text-[11px] text-slate-500 m-0 mt-0.5 leading-tight font-normal">
-                          For foreign workers, employers &amp; agency staff
-                        </p>
-                      </div>
-                    </Link>
-
-                    <div className="my-1 border-t border-slate-100" />
-
-                    {/* 2. Master Admin Portal */}
-                    <Link
-                      href="/masteradmin/login"
+                      href="/studentadmin/login"
                       onClick={() => {
                         setDropdownOpen(false);
                         setMenuOpen(false);
@@ -342,7 +283,7 @@ export default function Navbar() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-bold text-slate-800 group-hover/item:text-amber-700 transition-colors">
-                            Master Admin Portal
+                            Student Admin Portal
                           </span>
                           <ChevronRight
                             size={13}
@@ -372,29 +313,10 @@ export default function Navbar() {
                   </div>
                   <div className="flex flex-col gap-2">
                     <Link
-                      href="/login"
+                      href="/studentadmin/login"
                       onClick={() => setMenuOpen(false)}
                       className={`nav-dropdown-item flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
-                        pathname === '/login'
-                          ? 'bg-blue-50 border-blue-200 text-blue-700'
-                          : 'bg-slate-50/80 border-slate-200/60 text-slate-700'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-md bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                        <Users size={16} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold leading-tight">Employer &amp; Worker Portal</div>
-                        <div className="text-[10px] text-slate-500 leading-tight">Clients, workers &amp; employers</div>
-                      </div>
-                      <ChevronRight size={14} className="text-slate-400" />
-                    </Link>
-
-                    <Link
-                      href="/masteradmin/login"
-                      onClick={() => setMenuOpen(false)}
-                      className={`nav-dropdown-item flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
-                        pathname.startsWith('/masteradmin')
+                        pathname.startsWith('/studentadmin')
                           ? 'bg-amber-50 border-amber-200 text-amber-800'
                           : 'bg-slate-50/80 border-slate-200/60 text-slate-700'
                       }`}
@@ -403,7 +325,7 @@ export default function Navbar() {
                         <ShieldAlert size={16} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold leading-tight">Master Admin Portal</div>
+                        <div className="text-xs font-bold leading-tight">Student Admin Portal</div>
                         <div className="text-[10px] text-slate-500 leading-tight">Assigned companies access</div>
                       </div>
                       <ChevronRight size={14} className="text-slate-400" />

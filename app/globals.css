@@ -652,7 +652,7 @@ body { top: 0 !important; }
 
 /* ===== Navbar: centered pill links + highlighted Log In (desktop) ===== */
 @media (min-width: 701px) {
-  .main-nav { flex: 1; gap: 14px; margin-left: 28px; }
+  .main-nav { flex: 1; gap: 14px; justify-content: flex-end; margin-left: 28px; }
   /* Order: page links | language & currency | Log In */
   .main-nav .nav-switchers { order: -1; }
   .main-nav .nav-links {

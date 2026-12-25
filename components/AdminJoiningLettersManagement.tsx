@@ -66,15 +66,15 @@ export default function AdminJoiningLettersManagement({
   const [previewEmployee, setPreviewEmployee] = useState<EmployeeItem | null>(null);
   const [previewDoc, setPreviewDoc] = useState<EmployeeDocument | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   // Navigation path helpers
-  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/superadmin');
+  const isDedicatedSuperadmin = typeof window !== 'undefined' && !window.location.pathname.startsWith('/studentadmin');
   const newLetterUrl = portalType === 'masteradmin'
-    ? '/masteradmin/employees/joining-letter/new'
+    ? '/studentadmin/employees/joining-letter/new'
     : isDedicatedSuperadmin
     ? '/employees/joining-letter/new'
-    : '/superadmin/employees/joining-letter/new';
+    : '/studentadmin/employees/joining-letter/new';
 
   const loadData = useCallback(async () => {
     setIsLoading(true);

@@ -18,7 +18,7 @@ export interface ServiceCard {
 }
 
 const STORAGE_KEY = 'agency_service_cards_cache';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
 /** Customer and Document Download are shared by every program. */
 export function isCoreServiceCard(card: Pick<ServiceCard, 'id' | 'is_core'>): boolean {
@@ -404,7 +404,7 @@ export async function deleteServiceCard(idOrSlug: string): Promise<boolean> {
 
   // STRICT PROTECTION: Customer and Document Download cannot be deleted
   if (target.is_core || target.id === 'customer' || target.id === 'document-download') {
-    throw new Error('Core system cards (Customer and Document Download) cannot be deleted.');
+    throw new Error('Core system cards (Student and Document Download) cannot be deleted.');
   }
 
   const targetId = target.db_id || target.id;

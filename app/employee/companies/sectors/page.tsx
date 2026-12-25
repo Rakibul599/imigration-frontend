@@ -1,6 +1,6 @@
 'use client';
 
-import CompanySectorsPage from '@/app/superadmin/companies/sectors/page';
+import CompanySectorsPage from '@/components/pages/CompaniesSectors';
 
 export default function EmployeeCompanySectorsPage() {
   return <CompanySectorsPage />;

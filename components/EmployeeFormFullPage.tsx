@@ -107,20 +107,20 @@ const DEFAULT_PERMISSIONS: EmployeeModulePermissions = {
 };
 
 export const FOREIGN_CUSTOMER_SUBMODULES = [
-  { key: 'dashboard', label: 'Foreign Customer Dashboard', description: 'Overview statistics and analytics dashboard access' },
-  { key: 'wallet', label: 'Foreign Customer Wallet', description: 'Access foreign customer deposits, refund and target wallet' },
-  { key: 'documents', label: 'Documents Upload', description: 'Upload, manage, view and replace foreign customer document dossiers' },
-  { key: 'total_customers', label: 'Total Customer Card', description: 'Total foreign customer summary metric card' },
-  { key: 'active_customers', label: 'Total Active Customers Card', description: 'Active customer metrics and card' },
-  { key: 'inactive_customers', label: 'Total Inactive Customers Card', description: 'Inactive customer metrics and card' },
-  { key: 'runaway_customers', label: 'Total Runaway Customers Card', description: 'Runaway / absconded customer card' },
-  { key: 'blacklist_customers', label: 'Total Black List Records Card', description: 'Blacklisted customer metrics and card' },
-  { key: 'future_customers', label: 'Total Future Candidates Card', description: 'Future / prospective customer card' },
+  { key: 'dashboard', label: 'Student Dashboard', description: 'Overview statistics and analytics dashboard access' },
+  { key: 'wallet', label: 'Student Wallet', description: 'Access student deposits, refund and target wallet' },
+  { key: 'documents', label: 'Documents Upload', description: 'Upload, manage, view and replace student document dossiers' },
+  { key: 'total_customers', label: 'Total Student Card', description: 'Total student summary metric card' },
+  { key: 'active_customers', label: 'Total Active Students Card', description: 'Active student metrics and card' },
+  { key: 'inactive_customers', label: 'Total Inactive Students Card', description: 'Inactive student metrics and card' },
+  { key: 'runaway_customers', label: 'Total Runaway Students Card', description: 'Runaway / absconded student card' },
+  { key: 'blacklist_customers', label: 'Total Black List Records Card', description: 'Blacklisted student metrics and card' },
+  { key: 'future_customers', label: 'Total Future Candidates Card', description: 'Future / prospective student card' },
   { key: 'target_amount', label: 'Total Target Amount Card & Ledger', description: 'Expected target amount metrics and card' },
   { key: 'deposit_amount', label: 'Total Deposit Amount Card & Ledger', description: 'Deposit metrics, collection ledger and card' },
   { key: 'pending_amount', label: 'Total Pending Amount Card & Ledger', description: 'Pending receivables, dues and card' },
-  { key: 'company_cost', label: 'Total Company Cost Card & Ledger', description: 'Internal customer expenses, costs and card' },
-  { key: 'refund_amount', label: 'Total Refund Amount Card & Ledger', description: 'Customer refund transactions and card' },
+  { key: 'company_cost', label: 'Total Company Cost Card & Ledger', description: 'Internal student expenses, costs and card' },
+  { key: 'refund_amount', label: 'Total Refund Amount Card & Ledger', description: 'Student refund transactions and card' },
   { key: 'statement', label: 'Financial Statement Ledger', description: 'Complete financial statement ledger' },
 ];
 
@@ -138,10 +138,10 @@ interface EmployeeFormFullPageProps {
 
 export default function EmployeeFormFullPage({
   editId,
-  backUrl = '/superadmin/employees',
+  backUrl = '/studentadmin/employees',
 }: EmployeeFormFullPageProps) {
   const router = useRouter();
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   const [isLoading, setIsLoading] = useState(Boolean(editId));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -822,10 +822,10 @@ export default function EmployeeFormFullPage({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
             <Link
-              href={isMasterAdminActor ? '/masteradmin' : '/superadmin'}
+              href={isMasterAdminActor ? '/studentadmin' : '/studentadmin'}
               className="hover:text-blue-600 transition-colors"
             >
-              {isMasterAdminActor ? 'Master Admin' : 'Super Admin'}
+              {isMasterAdminActor ? 'Student Admin' : 'Super Admin'}
             </Link>
             <span>•</span>
             <Link href={backUrl} className="hover:text-blue-600 transition-colors">
@@ -1390,7 +1390,7 @@ export default function EmployeeFormFullPage({
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
                               <CreditCard size={15} className="text-[#0b4da2]" />
-                              <span>Foreign Customer &amp; Treasury Stat Cards Clearances</span>
+                              <span>Student &amp; Treasury Stat Cards Clearances</span>
                             </div>
 
                             <div className="flex items-center gap-2">
@@ -1426,7 +1426,7 @@ export default function EmployeeFormFullPage({
                               >
                                 {isAllCompanyCardsSelected && <Check size={10} strokeWidth={3} />}
                               </div>
-                              <div className="text-xs font-bold">Grant All Foreign Customer Cards Access (Full Overview)</div>
+                              <div className="text-xs font-bold">Grant All Student Cards Access (Full Overview)</div>
                             </div>
                             <span
                               className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isAllCompanyCardsSelected ? 'bg-blue-200 text-blue-900 border border-blue-300' : 'bg-slate-200 text-slate-600'
@@ -1472,7 +1472,7 @@ export default function EmployeeFormFullPage({
                             <strong>
                               {assignedCompanyCards.includes('*') ? companyStatCardsList.length : assignedCompanyCards.length}
                             </strong>{' '}
-                            of {companyStatCardsList.length} foreign customer stat cards authorized.
+                            of {companyStatCardsList.length} student stat cards authorized.
                           </div>
                         </div>
                       </div>
@@ -1487,7 +1487,7 @@ export default function EmployeeFormFullPage({
                       <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <UserCheck size={14} />
                       </div>
-                      <div className="font-bold text-slate-900">Foreign Customer Management</div>
+                      <div className="font-bold text-slate-900">Student Management</div>
                     </div>
                   </td>
                   <td className="py-3.5 px-3 text-center">
@@ -1567,7 +1567,7 @@ export default function EmployeeFormFullPage({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                              Foreign Customer Modules &amp; Cards Access (Dashboard, Wallet, Documents &amp; Stat Cards)
+                              Student Modules &amp; Cards Access (Dashboard, Wallet, Documents &amp; Stat Cards)
                             </span>
                             <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full">
                               Granular Access

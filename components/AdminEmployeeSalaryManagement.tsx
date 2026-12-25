@@ -133,7 +133,7 @@ export default function AdminEmployeeSalaryManagement({
   // Payslip Modal State
   const [viewingPayslip, setViewingPayslip] = useState<EmployeeSalaryRecord | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   // Load local overrides
   const loadLocalOverrides = (): Record<string, Partial<EmployeeSalaryRecord>> => {
@@ -1060,7 +1060,7 @@ export default function AdminEmployeeSalaryManagement({
             </div>
 
             <Link
-              href={portalType === 'masteradmin' ? '/masteradmin/employees' : '/superadmin/employees'}
+              href={portalType === 'masteradmin' ? '/studentadmin/employees' : '/studentadmin/employees'}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs transition-all no-underline"
             >
               <Users size={14} className="text-slate-600" />

@@ -264,7 +264,7 @@ export default function EmployeeCompaniesPage() {
       {
         value: 'ALL',
         label: `All Permitted Companies (${permittedCompanies.length})`,
-        subLabel: 'Aggregate financial & worker treasury metrics',
+        subLabel: 'Aggregate financial & student treasury metrics',
       },
     ];
 
@@ -273,7 +273,7 @@ export default function EmployeeCompaniesPage() {
         value: String(c.id),
         label: c.name,
         subLabel: `${c.roc || 'ROC'} • ${c.sector || 'Sector'}`,
-        badge: `${(c.totalWorkers || 0).toLocaleString()} Workers`,
+        badge: `${(c.totalWorkers || 0).toLocaleString()} Students`,
       });
     });
 
@@ -432,7 +432,7 @@ export default function EmployeeCompaniesPage() {
       case 'total_customers':
         return {
           value: scopedCustomers.length.toLocaleString(),
-          sub: selectedSingleCompany ? `${selectedSingleCompany.name} Customers` : 'Across assigned companies',
+          sub: selectedSingleCompany ? `${selectedSingleCompany.name} Students` : 'Across assigned companies',
           isCompanyEntity: false,
           theme: { bg: 'bg-blue-50', text: 'text-[#0b4da2]', border: 'border-blue-100', valColor: 'text-slate-900' },
         };
@@ -440,7 +440,7 @@ export default function EmployeeCompaniesPage() {
       case 'active_workers':
         return {
           value: scopedCustomers.filter((w) => w.status === 'active').length.toLocaleString(),
-          sub: selectedSingleCompany ? 'Active for this Company' : (card.subtitle || 'Authorized worker permits'),
+          sub: selectedSingleCompany ? 'Active for this Company' : (card.subtitle || 'Authorized student permits'),
           isCompanyEntity: false,
           theme: { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-100', valColor: 'text-emerald-600' },
         };
@@ -448,7 +448,7 @@ export default function EmployeeCompaniesPage() {
       case 'inactive_workers':
         return {
           value: scopedCustomers.filter((w) => w.status === 'inactive').length.toLocaleString(),
-          sub: selectedSingleCompany ? 'Inactive for this Company' : (card.subtitle || 'Suspended worker accounts'),
+          sub: selectedSingleCompany ? 'Inactive for this Company' : (card.subtitle || 'Suspended student accounts'),
           isCompanyEntity: false,
           theme: { bg: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-100', valColor: 'text-rose-600' },
         };
@@ -477,7 +477,7 @@ export default function EmployeeCompaniesPage() {
       case 'target_wallet':
         return {
           value: `RM ${totalWorkerWallet.toLocaleString()}`,
-          sub: selectedSingleCompany ? 'Worker Target for this Company' : (card.subtitle || 'Total Worker Target Pool'),
+          sub: selectedSingleCompany ? 'Student Target for this Company' : (card.subtitle || 'Total Student Target Pool'),
           isCompanyEntity: false,
           theme: { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-100', valColor: 'text-purple-700' },
         };
@@ -493,7 +493,7 @@ export default function EmployeeCompaniesPage() {
       case 'refund_wallet':
         return {
           value: 'RM 0.00',
-          sub: card.subtitle || 'Total Refunded to Customers',
+          sub: card.subtitle || 'Total Refunded to Students',
           isCompanyEntity: false,
           theme: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-100', valColor: 'text-rose-700' },
         };
@@ -565,7 +565,7 @@ export default function EmployeeCompaniesPage() {
       case 'target_wallet':
         return {
           value: `RM ${totalWorkerWallet.toLocaleString()}`,
-          sub: selectedSingleCompany ? 'Worker Target for this Company' : (card.subtitle || 'Total Worker Target Pool'),
+          sub: selectedSingleCompany ? 'Student Target for this Company' : (card.subtitle || 'Total Student Target Pool'),
           isCompanyEntity: false,
           theme: {
             bg: 'bg-purple-50',
@@ -662,7 +662,7 @@ export default function EmployeeCompaniesPage() {
       case 'total_profit':
         return {
           value: `RM ${(totalProfitWallet + (Number(card.custom_value) || 0)).toLocaleString()}`,
-          sub: card.subtitle || 'Foreigner Profit + Auxiliary Profit',
+          sub: card.subtitle || 'Student Profit + Auxiliary Profit',
           isCompanyEntity: false,
           theme: {
             bg: 'bg-emerald-100',
@@ -1105,7 +1105,7 @@ export default function EmployeeCompaniesPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Total Permitted Workers
+                    Total Permitted Students
                   </label>
                   <input
                     type="number"

@@ -185,7 +185,7 @@ export default function CompanyPaymentModal({
     setLiveWalletAccountNo(data.walletAccountNo || '');
 
     let cancelled = false;
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
     setIsLoadingPlans(true);
     setIsLoadingWallet(true);
 

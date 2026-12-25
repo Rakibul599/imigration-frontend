@@ -44,8 +44,8 @@ export default function AdminAssignLeaveSubpage({
 }: AdminAssignLeaveSubpageProps) {
   const router = useRouter();
   const backHref = portalType === 'superadmin'
-    ? '/superadmin/attendance/leaves'
-    : '/masteradmin/attendance/leaves';
+    ? '/studentadmin/attendance/leaves'
+    : '/studentadmin/attendance/leaves';
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
@@ -74,7 +74,7 @@ export default function AdminAssignLeaveSubpage({
   // Load employees
   useEffect(() => {
     setIsLoadingEmployees(true);
-    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
     fetch(`${apiBase}/employees`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {

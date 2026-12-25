@@ -72,7 +72,7 @@ export default function EmployeeServicesPage() {
     setCurrentUser(user);
 
     if (user && user.role === 'Employee' && (user.id || user.employee_code)) {
-      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+      const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
       fetch(`${apiBase}/employees/${user.id || user.employee_code}`, {
         headers: { Accept: 'application/json' },
       })
@@ -384,7 +384,7 @@ export default function EmployeeServicesPage() {
                   href={
                     isSystemCard
                       ? card.id === 'customer'
-                        ? '/employee/customers'
+                        ? '/employee/students'
                         : '/services'
                       : `/services?serviceModal=${card.id}${
                           selectedCompanyId !== 'ALL' ? `&company=${selectedCompanyId}` : ''

@@ -142,7 +142,7 @@ export default function AdminLeaveEditSubpage({
       if (attachmentFile) {
         const formData = new FormData();
         formData.append('file', attachmentFile);
-        const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+        const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
         const upRes = await fetch(`${apiBase}/upload`, {
           method: 'POST',
           body: formData,

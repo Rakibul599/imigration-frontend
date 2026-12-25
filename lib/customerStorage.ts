@@ -74,7 +74,7 @@ export interface WorkingSector {
 
 const LOCAL_STORAGE_KEY = 'agency_customers_cache';
 const SECTORS_CACHE_KEY = 'agency_working_sectors_cache';
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
 /**
  * Resolves a file path or URL to an absolute URL accessible by the browser.
@@ -93,9 +93,10 @@ export function getFileUrl(path?: string): string {
   if (cleanPath.startsWith('/images/')) {
     return cleanPath;
   }
-  const backendBase = (process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api')
-    .replace(/\/api\/?$/, '');
-  return `${backendBase}${cleanPath}`;
+  const backendBase = (process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student')
+    .replace(/\/api\/student\/?$/, '');
+  // Student uploads are kept in their own folder: /storage/x is served from /storage/student/x
+  return `${backendBase}${cleanPath.replace(/^\/storage\//, '/storage/student/')}`;
 }
 
 function sanitizeForStorage(records: CustomerRecord[]): CustomerRecord[] {
@@ -170,7 +171,7 @@ export async function fetchCustomers(
       }
     }
   } catch (err) {
-    console.warn('Backend API unreachable or slow for customers, using local cache:', err);
+    console.warn('Backend API unreachable or slow for students, using local cache:', err);
   }
 
   // Fallback to local storage
@@ -240,7 +241,7 @@ export async function fetchCustomerById(id: string | number): Promise<CustomerRe
       return data;
     }
   } catch (err) {
-    console.warn('Error fetching customer by id from backend:', err);
+    console.warn('Error fetching student by id from backend:', err);
   }
 
   return cachedCustomer || null;
@@ -271,7 +272,7 @@ export async function createCustomer(data: Partial<CustomerRecord>): Promise<Cus
       return created;
     }
   } catch (err) {
-    console.warn('Failed to save customer to backend API, saving locally:', err);
+    console.warn('Failed to save student to backend API, saving locally:', err);
   }
 
   // Offline mock fallback
@@ -324,7 +325,7 @@ export async function updateCustomer(id: number | string, data: Partial<Customer
       return updated;
     }
   } catch (err) {
-    console.warn('Failed to update customer on backend API:', err);
+    console.warn('Failed to update student on backend API:', err);
   }
 
   const existing = getCustomerFromCache(id);
@@ -355,7 +356,7 @@ export async function deleteCustomer(id: number | string): Promise<boolean> {
       return true;
     }
   } catch (err) {
-    console.warn('Failed to delete customer on backend API:', err);
+    console.warn('Failed to delete student on backend API:', err);
   }
 
   updateLocalCache({ id: Number(id) } as CustomerRecord, 'delete');

@@ -85,10 +85,10 @@ export default function AdminLeavesManagement({
   // Base path for navigation links
   const basePath = useMemo(() => {
     if (typeof window !== 'undefined') {
-      if (window.location.pathname.startsWith('/superadmin')) return '/superadmin';
-      if (window.location.pathname.startsWith('/masteradmin')) return '/masteradmin';
+      if (window.location.pathname.startsWith('/studentadmin')) return '/studentadmin';
+      if (window.location.pathname.startsWith('/studentadmin')) return '/studentadmin';
     }
-    return portalType === 'masteradmin' ? '/masteradmin' : '';
+    return portalType === 'masteradmin' ? '/studentadmin' : '';
   }, [portalType]);
 
   const applyPreset = useCallback((preset: 'all' | 'today' | 'this_week' | 'this_month' | 'this_year') => {
@@ -134,7 +134,7 @@ export default function AdminLeavesManagement({
     }
   }, []);
 
-  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+  const apiBase = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
   // Load data: Leaves, Employees, Companies
   const loadData = useCallback(async () => {
@@ -214,7 +214,7 @@ export default function AdminLeavesManagement({
         value: c.id,
         label: c.name,
         subLabel: c.roc ? `ROC: ${c.roc}` : undefined,
-        badge: c.totalWorkers ? `${c.totalWorkers} Workers` : undefined,
+        badge: c.totalWorkers ? `${c.totalWorkers} Students` : undefined,
       })),
     ];
   }, [companies, portalType, effectiveScope]);

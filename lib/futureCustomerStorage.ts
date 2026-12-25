@@ -11,7 +11,7 @@ export interface FutureCustomerRecord {
   created_at: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api';
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:8000/api/student';
 
 // In-memory cache for instant synchronous access (no localStorage data storage)
 let memoryFutureCustomers: FutureCustomerRecord[] = [];
@@ -47,7 +47,7 @@ export async function fetchFutureCustomers(
       }
     }
   } catch (err) {
-    console.error('Failed to fetch future customers from backend API:', err);
+    console.error('Failed to fetch future students from backend API:', err);
   }
   return memoryFutureCustomers;
 }
@@ -90,7 +90,7 @@ export async function saveFutureCustomer(data: {
 
   if (!res.ok) {
     const errData = await res.json().catch(() => null);
-    throw new Error(errData?.message || 'Failed to save future customer to database');
+    throw new Error(errData?.message || 'Failed to save future student to database');
   }
 
   const created: FutureCustomerRecord = await res.json();
@@ -123,7 +123,7 @@ export async function updateFutureCustomer(
 
   if (!res.ok) {
     const errData = await res.json().catch(() => null);
-    throw new Error(errData?.message || 'Failed to update future customer in database');
+    throw new Error(errData?.message || 'Failed to update future student in database');
   }
 
   const updated: FutureCustomerRecord = await res.json();
@@ -154,7 +154,7 @@ export async function deleteFutureCustomer(id: number): Promise<boolean> {
 
   if (!res.ok) {
     const errData = await res.json().catch(() => null);
-    throw new Error(errData?.message || 'Failed to delete future customer from database');
+    throw new Error(errData?.message || 'Failed to delete future student from database');
   }
 
   memoryFutureCustomers = memoryFutureCustomers.filter((c) => c.id !== id);

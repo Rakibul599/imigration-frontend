@@ -200,7 +200,7 @@ export default function RefundHistoryView({ refundPageRoute, allowedCompanyIds =
       SL: idx + 1,
       'Refund Date': r.refund_date || '—',
       'Voucher No': r.receipt_no || '—',
-      'Customer Name': r.customer_name,
+      'Student Name': r.customer_name,
       'Passport / NID': r.passport_no || r.nid_no || '—',
       'Phone No': customerById.get(String(r.customer_id))?.phone || '—',
       Company: r.company_name || getCompanyName(r.company_id),
@@ -237,7 +237,7 @@ export default function RefundHistoryView({ refundPageRoute, allowedCompanyIds =
             <History size={22} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 m-0">Customer Refund History</h1>
+            <h1 className="text-xl font-black text-slate-900 m-0">Student Refund History</h1>
             <p className="text-xs text-slate-500 m-0 mt-0.5">
               Every refund record ever saved. Filter and export the history.
             </p>
@@ -270,7 +270,7 @@ export default function RefundHistoryView({ refundPageRoute, allowedCompanyIds =
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search customer, passport, phone, voucher, bank..."
+            placeholder="Search student, passport, phone, voucher, bank..."
             className={`${inputClass} pl-9`}
           />
         </div>
@@ -350,7 +350,7 @@ export default function RefundHistoryView({ refundPageRoute, allowedCompanyIds =
                 <th className="py-3 px-4 w-12 text-center">SL</th>
                 <th className="py-3 px-4 min-w-[110px]">Refund Date</th>
                 <th className="py-3 px-4 min-w-[120px]">Voucher No</th>
-                <th className="py-3 px-4 min-w-[170px]">Customer</th>
+                <th className="py-3 px-4 min-w-[170px]">Student</th>
                 <th className="py-3 px-4 min-w-[130px]">Passport / NID</th>
                 <th className="py-3 px-4 min-w-[120px]">Phone No</th>
                 <th className="py-3 px-4 min-w-[160px]">Company</th>
